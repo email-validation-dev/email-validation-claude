@@ -1,0 +1,9 @@
+{
+  "name": "email-validation",
+  "version": "1.0.0",
+  "description": "Validate email addresses and lists with email-validation.org: the MCP server (validate_email, get_credits, create_bulk_job, get_bulk_job) and the validate-email-list skill.",
+  "author": { "name": "email-validation.org", "url": "https://email-validation.org" },
+  "homepage": "https://email-validation.org/docs/mcp/",
+  "license": "MIT",
+  "keywords": ["email", "email-validation", "email-verification", "mcp", "list-cleaning"]
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "email-validation": {
+      "type": "http",
+      "url": "https://api.email-validation.org/mcp",
+      "headers": {
+        "Authorization": "Bearer ${EV_API_KEY}"
+      }
+    }
+  }
+}

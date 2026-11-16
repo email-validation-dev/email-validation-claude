@@ -1,0 +1,12 @@
+{
+  "name": "email-validation",
+  "description": "email-validation.org for Claude Code: the MCP server and the validate-email-list skill.",
+  "owner": { "name": "email-validation.org", "url": "https://email-validation.org" },
+  "plugins": [
+    {
+      "name": "email-validation",
+      "source": "./plugin",
+      "description": "The email-validation.org MCP server and the validate-email-list skill."
+    }
+  ]
+}
