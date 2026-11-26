@@ -3,8 +3,9 @@
 Validate email addresses and whole lists from Claude with the [email-validation.org](https://email-validation.org/)
 API. The plugin adds two things in one install:
 
-- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with four tools: `validate_email`
-  (one address), `get_credits` (your balance), `create_bulk_job` and `get_bulk_job` (a list of up to 10,000 addresses).
+- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with six tools: `validate_email`
+  (one address), `get_credits` (your balance), and `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
+  `cancel_bulk_job` (a list of up to 10,000 addresses, with a link to its results).
 - **The `validate-email-list` skill**, which tells Claude how to check a whole list (a CSV file, a text file or pasted
   addresses): show the cost first, start only after your yes, then sort the results into keep, review and remove.
 
@@ -28,6 +29,54 @@ and a suggested action.
 Try it for free with the test addresses on `sandbox.email-validation.org`
 (https://email-validation.org/docs/test-addresses/): they always give the same answer and use no credits.
 For example: "Check accepted@sandbox.email-validation.org and no_mailbox@sandbox.email-validation.org."
+
+## Other MCP clients (Cline, Cursor, any remote-MCP client)
+
+The MCP server is remote, so any client that supports remote (Streamable HTTP) servers can use it without this
+plugin. Step-by-step setup for an AI agent is in `llms-install.md` at the root of this repository.
+
+- **Endpoint:** `https://api.email-validation.org/mcp`, or `https://api-eu.email-validation.org/mcp` for EU data
+  residency (https://email-validation.org/docs/eu-data-residency/).
+- **Sign-in:** in a client that supports OAuth, add the server with only its URL and sign in in your browser. Or
+  send an API key (created under **API keys** → **Create API key**) as `Authorization: Bearer <your API key>`.
+- **Tools:** `validate_email`, `get_credits`, `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
+  `cancel_bulk_job`.
+- **Test:** ask it to validate `accepted@sandbox.email-validation.org` (`valid`, no credit used).
+
+Cline (`cline_mcp_settings.json`, from the MCP Servers panel's **Configure**; leave out `headers` to sign in):
+
+```json
+{
+  "mcpServers": {
+    "email-validation": {
+      "type": "streamableHttp",
+      "url": "https://api.email-validation.org/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_API_KEY"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+Cursor (`~/.cursor/mcp.json`; leave out `headers` to sign in):
+
+```json
+{
+  "mcpServers": {
+    "email-validation": {
+      "url": "https://api.email-validation.org/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:EV_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+Every client: https://email-validation.org/docs/mcp/#connect
 
 ## What it sends, and where
 

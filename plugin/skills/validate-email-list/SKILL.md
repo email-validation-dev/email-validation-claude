@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs an email-validation.org API key with the bulk scope (EV_API_KEY) and HTTPS access to api.email-validation.org, or the email-validation.org MCP connector.
 metadata:
   publisher: email-validation.org
-  version: "1.0.0"
+  version: "1.0.1"
   docs: https://email-validation.org/docs/bulk/
 ---
 
@@ -34,7 +34,7 @@ results come back when the job ends.
    **Once a list has a job id, never take route 2 for it:** an error after that, above all after `start`, may mean
    the job exists and is running (credits held). Run `status job_…` instead; creating the list again would hold and
    charge it a second time.
-2. **Otherwise, the `email-validation` MCP tools** (`create_bulk_job`, `get_bulk_job`; claude.ai and Claude Desktop
+2. **Otherwise, the `email-validation` MCP tools** (`create_bulk_job`, `get_bulk_job`, `start_bulk_job`; claude.ai and Claude Desktop
    after adding the connector): lists of up to 10,000 addresses, as in "With the MCP tools".
 3. Neither works (no tools, no key, no network): tell the person how to connect, with
    https://email-validation.org/docs/mcp/ for the connector and https://email-validation.org/docs/authentication/
@@ -50,8 +50,10 @@ The script prints one JSON object. Exit codes:
 - 1: an error. Either the API refused (`error.code`, `error.message`, `error.request_id`) or the job failed, was
   cancelled or expired (`job.status`, `job.error_code`).
 - 3: the job needs the person's action (`job.error_code`, for example `insufficient_credits`).
-- 4: not finished yet: still running after `--wait` seconds (default 90), or the connection was lost after the
-  job was started (`"started": true`) or while starting it (`"started": "unknown"`). Run `status job_…` or the same
+- 4: not finished yet: still running after `--wait` seconds (default 90; each request's timeout is what is left of it,
+  at most 60 s, and none is sent once it has run out), `--wait` ran out before the job was started (`"started":
+  false`) or before its results were downloaded (`"next": "results job_…"`), or the connection was lost after the job
+  was started (`"started": true`) or while starting it (`"started": "unknown"`). Run `status job_…` or the same
   `start job_…` again; never `check` or create the list again.
 
 Every output for a job that exists names it (`job_id`, or `job.id`): from then on use only that id.
@@ -89,15 +91,17 @@ processing needs it. A job lives on the host that created it, so pass `--eu` to 
 
 ## With the MCP tools
 
-1. Call `create_bulk_job` with `emails` (the list, up to 10,000) and `start: false`, then `get_bulk_job` until the
-   status is `ready`. The credits it needs are `unique_emails` (duplicates, malformed and test addresses are counted
-   apart and free). Show that number and ask.
-2. After a yes, start it: the tools cannot start a waiting job, so either start it in the dashboard (Bulk) or, for a
-   person who approved the cost up front, create it with `start: true` in step 1 instead.
-3. Poll `get_bulk_job` every few seconds until `completed`, `failed` or `cancelled`. A job that stays `ready` with an
-   `error_code` needs the person's action: stop and report it.
-4. The tools return counts by status, not the rows: report the counts and tell the person to download the results
-   CSV in the dashboard (Bulk → the job) or with the script's `results` command.
+1. Call `create_bulk_job` with `emails` (the list, up to 10,000) and `start: false`; if it is not `ready` yet, call
+   `get_bulk_job` after `retry_after_s` seconds. The credits it needs are `max_credits` (= `unique_emails`;
+   duplicates, malformed and test addresses are counted apart and free). Show that number and ask.
+2. After a yes, call `start_bulk_job` with the job id (calling it again never starts or charges the list twice). For
+   a person who approved the cost up front, create it with `start: true` in step 1 instead.
+3. Every bulk answer has `next_step`: do what it says. While the job runs, call `get_bulk_job` after `retry_after_s`
+   seconds until `completed`, `failed` or `cancelled` (each call waits up to 20 seconds, so short lists finish in one).
+   A job that stays `ready` with an `error_code` needs the person's action: stop and report it.
+4. A `completed` answer has the counts by status and `results_url`, a link to the results CSV that works for 15
+   minutes: report the counts and give the person the link (call `get_bulk_job` again for a fresh one). Do not open
+   it yourself. The rows themselves are not returned to the model.
 
 ## Read the results
 

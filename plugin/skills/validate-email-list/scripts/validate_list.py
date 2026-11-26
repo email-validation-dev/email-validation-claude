@@ -14,7 +14,8 @@ address per line; "-" reads one address per line from standard input. Every comm
 standard output; "check" also writes {"job_id": ...} to standard error as soon as the job exists, so a command that
 is cut off still names its job. Exit codes: 0 done, 1 error (an API refusal, or a job that failed, was cancelled or
 expired), 2 usage, 3 the job needs action (it stays "ready" with an error_code, for example insufficient_credits),
-4 still running when --wait ran out (default 90 s), or the job may be running but the connection was lost while
+4 not finished when --wait ran out (default 90 s; each request's timeout is what is left of it, at most 60 s, and none
+is sent once it has run out: the job is still running, or was not started or its results not downloaded), or the job may be running but the connection was lost while
 following it: the output names the job; run "status JOB_ID" or "start JOB_ID" again, never "check" again for the
 same list (that would upload a second job). Every error that happens once a job exists names it ("job_id").
 
@@ -33,7 +34,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 API_ORIGINS = ("https://api.email-validation.org", "https://api-eu.email-validation.org")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 TERMINAL = ("completed", "failed", "cancelled", "expired")
@@ -42,6 +43,9 @@ EXIT_ERROR, EXIT_USAGE, EXIT_ACTION, EXIT_WAITING = 1, 2, 3, 4
 DEFAULT_WAIT_S = 90
 # answers a poll may get while the job keeps going: retried until the deadline (polls are GETs, never charged)
 RETRY_STATUSES = (429, 500, 502, 503, 504)
+# what must be left of --wait to send a start or a results download (half of a --wait shorter than twice this): one
+# sent with less would likely time out, a start then unknown and a finished job's download a failure
+MIN_LONG_S = 3.0
 
 
 class ApiError(Exception):
@@ -60,6 +64,13 @@ class ApiError(Exception):
     def transient(self):
         """A lost connection or an answer that a later try may not get: the request's effect is unknown."""
         return self.code == "network_error" or self.status in RETRY_STATUSES
+
+
+class OutOfTime(ApiError):
+    """`--wait` ran out before a request could start: it was not sent."""
+
+    def __init__(self):
+        super().__init__(None, "wait_exceeded", "--wait ran out before the next request could be sent.")
 
 
 def _network_error(origin, err):
@@ -98,8 +109,25 @@ def api_key(env):
 class Client:
     def __init__(self, origin, key, timeout=60):
         self.origin, self.key, self.timeout = origin, key, timeout
+        # time.monotonic() at which the command's `--wait` ends; None: no `--wait` (status, results, the upload)
+        self.deadline = None
+        # what must be left of `--wait` to send a start or a download (set_wait)
+        self.long_left = 0.0
 
-    def request(self, method, path, body=None, content_type=None, accept="application/json"):
+    def set_wait(self, seconds):
+        """From now on each request's timeout is what is left of `seconds` (at most `timeout`), none is sent once they
+        have run out, and a start or a download (`long=True`) only with MIN_LONG_S left (half of a shorter --wait)."""
+        self.deadline = time.monotonic() + seconds
+        self.long_left = min(MIN_LONG_S, seconds / 2)
+
+    def request(self, method, path, body=None, content_type=None, accept="application/json", long=False):
+        timeout = self.timeout
+        if self.deadline is not None:
+            # urllib's timeout bounds each socket operation (connect, each read), not the whole request
+            left = self.deadline - time.monotonic()
+            if left <= 0 or (long and left < self.long_left):
+                raise OutOfTime()
+            timeout = min(timeout, left)
         req = urllib.request.Request(self.origin + path, data=body, method=method)
         # unredirected: never copied onto another request, whatever happens
         req.add_unredirected_header("Authorization", f"Bearer {self.key}")
@@ -108,7 +136,7 @@ class Client:
         if content_type:
             req.add_header("Content-Type", content_type)
         try:
-            return _OPENER.open(req, timeout=self.timeout)
+            return _OPENER.open(req, timeout=timeout)
         except urllib.error.HTTPError as err:
             raise _api_error(err) from None
         except urllib.error.URLError as err:
@@ -117,8 +145,8 @@ class Client:
             # a connection dropped or timed out while the answer was awaited (not wrapped in URLError)
             raise _network_error(self.origin, err) from None
 
-    def json(self, method, path, body=None, content_type=None):
-        with self.request(method, path, body, content_type) as res:
+    def json(self, method, path, body=None, content_type=None, long=False):
+        with self.request(method, path, body, content_type, long=long) as res:
             try:
                 raw = res.read()
             except (OSError, http.client.HTTPException) as err:
@@ -167,10 +195,16 @@ def wait(client, job_id, until, max_wait):
     5xx or a lost connection is tried again until then; if the last poll failed that way, its error is raised."""
     deadline = time.monotonic() + max_wait
     delay = 2.0
+    last_failed = None
     while True:
         failed = None
         try:
             job = client.json("GET", f"/v1/bulk/{urllib.parse.quote(job_id)}")
+        except OutOfTime:
+            # the command's `--wait` ended before this poll could start: as if it had ended after the last one
+            if last_failed is not None:
+                raise last_failed from None
+            return None
         except ApiError as err:
             if not err.transient():
                 raise
@@ -184,6 +218,7 @@ def wait(client, job_id, until, max_wait):
             if failed is not None:
                 raise failed
             return None
+        last_failed = failed
         time.sleep(delay)
         delay = min(delay * 1.5, 15.0)
 
@@ -192,7 +227,7 @@ def download(client, job_id, out_path):
     """Writes the results CSV to `out_path` only once all of it arrived (a cut-off download leaves no file)."""
     tmp = out_path + ".part"
     with client.request("GET", f"/v1/bulk/{urllib.parse.quote(job_id)}/results?filter=all&columns=original",
-                        accept="text/csv") as res:
+                        accept="text/csv", long=True) as res:
         length = res.headers.get("Content-Length")
         size = 0
         try:
@@ -233,6 +268,8 @@ def cmd_check(client, args):
                             "running check again is safe.")
         raise
     print(json.dumps({"job_id": job["id"]}), file=sys.stderr, flush=True)
+    # `--wait` starts once the list is uploaded: from here on each request's timeout is what is left of it
+    client.set_wait(args.wait)
     try:
         done = wait(client, job["id"], lambda j: j.get("status") != "analyzing", args.wait)
     except ApiError as err:
@@ -262,9 +299,10 @@ def _follow_note(job_id):
             "upload or create this list again: that would hold and charge it a second time.")
 
 
-def finish(client, job_id, args):
+def finish(client, job_id, args, deadline):
+    """Follows a started job until it ends or `deadline` (time.monotonic(): the one `--wait` of the whole command)."""
     try:
-        done = wait(client, job_id, lambda j: j.get("status") in TERMINAL, args.wait)
+        done = wait(client, job_id, lambda j: j.get("status") in TERMINAL, max(0.0, deadline - time.monotonic()))
     except ApiError as err:
         if not err.transient():
             err.job_id = job_id
@@ -282,8 +320,13 @@ def finish(client, job_id, args):
         try:
             result["results_csv"] = download(client, job_id, out)
         except ApiError as err:
-            result["error"] = err.as_json()["error"]
             result["next"] = f"results {job_id}"
+            # not sent for lack of time, or timed out as --wait ran out: --wait ran out, nothing failed
+            if isinstance(err, OutOfTime) or (err.transient() and time.monotonic() >= deadline):
+                result["note"] = (f"The job is completed; --wait ran out before its results were downloaded (no file "
+                                  f"was written). Run results {job_id} to download them (free).")
+                return result, EXIT_WAITING
+            result["error"] = err.as_json()["error"]
             result["note"] = (f"The job is completed; downloading its results failed and no file was written. Run "
                               f"results {job_id} to download them (free).")
             return result, EXIT_ERROR
@@ -292,6 +335,9 @@ def finish(client, job_id, args):
 
 
 def cmd_start(client, args):
+    # one deadline for the whole command: waiting for the analysis and then for the job share `--wait`
+    client.set_wait(args.wait)
+    deadline = client.deadline
     try:
         job = wait(client, args.job_id, lambda j: j.get("status") != "analyzing", args.wait)
     except ApiError as err:
@@ -303,14 +349,18 @@ def cmd_start(client, args):
     # other status was started before (a second run of this command) and is followed
     if job.get("status") == "ready":
         try:
-            client.json("POST", f"/v1/bulk/{urllib.parse.quote(args.job_id)}/start")
+            client.json("POST", f"/v1/bulk/{urllib.parse.quote(args.job_id)}/start", long=True)
+        except OutOfTime:
+            return {"job_id": args.job_id, "started": False,
+                    "note": f"--wait ran out before the job was started (nothing is held). Run start {args.job_id} "
+                            "again."}, EXIT_WAITING
         except ApiError as err:
             if not err.transient():
                 err.job_id = args.job_id
                 raise
             return {"job_id": args.job_id, "started": "unknown", "error": err.as_json()["error"],
                     "note": "The start may have reached the API. " + _follow_note(args.job_id)}, EXIT_WAITING
-    return finish(client, args.job_id, args)
+    return finish(client, args.job_id, args, deadline)
 
 
 def cmd_status(client, args):
@@ -329,6 +379,17 @@ def cmd_results(client, args):
         raise
 
 
+def _wait_seconds(text):
+    # no request is sent once --wait has run out, so with no time at all the command could send none (not even the start)
+    try:
+        seconds = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a whole number of seconds") from None
+    if seconds < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return seconds
+
+
 def parser():
     p = argparse.ArgumentParser(prog="validate_list.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -341,7 +402,7 @@ def parser():
         if name in ("start", "results"):
             s.add_argument("--out", help="where to write the results CSV (default: ./<job_id>-results.csv)")
         if name in ("check", "start"):
-            s.add_argument("--wait", type=int, default=DEFAULT_WAIT_S,
+            s.add_argument("--wait", type=_wait_seconds, default=DEFAULT_WAIT_S,
                            help=f"seconds to wait for the job (default {DEFAULT_WAIT_S})")
     return p
 
