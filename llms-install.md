@@ -133,8 +133,8 @@ curl https://api.email-validation.org/mcp \
 ## Troubleshooting
 
 - `401`: no key was sent, or the key is wrong, revoked or expired. The client may offer the OAuth sign-in instead.
-- `400` with "Malformed Authorization header": the value must be `Bearer ` (with the space) followed by the key; an
-  empty `EV_API_KEY` gives this error too.
+- `400` with "Malformed Authorization header": the value must be `Bearer ` (with the space) followed by the key. An
+  empty `EV_API_KEY` gives a `400` that says "no API key after Bearer".
 - The client shows no tools: check that the server is enabled in the client's MCP settings and, in Cline, that
   `type` is `streamableHttp`.
 - More: https://email-validation.org/docs/mcp/#troubleshooting

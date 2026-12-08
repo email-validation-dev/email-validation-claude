@@ -29,12 +29,13 @@ import http.client
 import json
 import os
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "1.0.1"
+VERSION = "1.0.4"
 API_ORIGINS = ("https://api.email-validation.org", "https://api-eu.email-validation.org")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 TERMINAL = ("completed", "failed", "cancelled", "expired")
@@ -73,8 +74,57 @@ class OutOfTime(ApiError):
         super().__init__(None, "wait_exceeded", "--wait ran out before the next request could be sent.")
 
 
-def _network_error(origin, err):
-    return ApiError(None, "network_error", f"Could not reach {origin} or read its answer: {err}")
+def _shares_key(text, key):
+    """True when `text` holds 12 or more characters of the key in a row: such a value is never kept."""
+    run = 12
+    if len(key) < run:
+        return key != "" and key in text
+    return any(key[i : i + run] in text for i in range(len(key) - run + 1))
+
+
+_LOWER = frozenset("abcdefghijklmnopqrstuvwxyz")
+_CODE_CHARS = _LOWER | frozenset("0123456789_")
+
+
+def _code_of(value, key):
+    """Our error code as sent (lowercase, digits, `_`), never cleaned into shape: anything else is no code."""
+    ok = isinstance(value, str) and 0 < len(value) <= 64 and value[0] in _LOWER and set(value) <= _CODE_CHARS
+    return value if ok and not _shares_key(value, key) else ""
+
+
+def _request_id_of(value, key):
+    """A request id of our shape (`req_` and letters or digits), else None."""
+    rest = value[4:] if isinstance(value, str) and value.startswith("req_") else ""
+    ok = 0 < len(rest) <= 60 and rest.isascii() and rest.isalnum()
+    return value if ok and not _shares_key(value, key) else None
+
+
+_DROPPED = object()
+
+
+def _without_key(value, key):
+    """A copy of an answer without any string that holds a run of the key (dropped from objects and lists): a broken
+    or hostile proxy in front of our API could quote the key anywhere."""
+    if isinstance(value, str):
+        return _DROPPED if _shares_key(value, key) else value
+    if isinstance(value, list):
+        return [kept for kept in (_without_key(v, key) for v in value) if kept is not _DROPPED]
+    if isinstance(value, dict):
+        copy = {}
+        for name, v in value.items():
+            kept = _without_key(v, key)
+            if kept is not _DROPPED and not _shares_key(name, key):
+                copy[name] = kept
+        return copy
+    return value
+
+
+def _network_error(origin, err, key=""):
+    text = f"Could not reach {origin} or read its answer: {err}"
+    if _shares_key(text, key):
+        # the failure's text quotes what the server sent (a status line, say): never with the key in it
+        text = f"Could not reach {origin} or read its answer."
+    return ApiError(None, "network_error", text)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -138,30 +188,37 @@ class Client:
         try:
             return _OPENER.open(req, timeout=timeout)
         except urllib.error.HTTPError as err:
-            raise _api_error(err) from None
+            raise _api_error(err, self.key) from None
         except urllib.error.URLError as err:
-            raise _network_error(self.origin, err.reason) from None
+            raise _network_error(self.origin, err.reason, self.key) from None
         except (OSError, http.client.HTTPException) as err:
             # a connection dropped or timed out while the answer was awaited (not wrapped in URLError)
-            raise _network_error(self.origin, err) from None
+            raise _network_error(self.origin, err, self.key) from None
 
     def json(self, method, path, body=None, content_type=None, long=False):
         with self.request(method, path, body, content_type, long=long) as res:
             try:
                 raw = res.read()
             except (OSError, http.client.HTTPException) as err:
-                raise _network_error(self.origin, err) from None
-        return json.loads(raw.decode("utf-8"))
+                raise _network_error(self.origin, err, self.key) from None
+        answer = _without_key(json.loads(raw.decode("utf-8")), self.key)
+        return None if answer is _DROPPED else answer
 
 
-def _api_error(err):
+def _api_error(err, key=""):
     retry_after = err.headers.get("Retry-After") if err.headers else None
     try:
         e = json.loads(err.read().decode("utf-8"))["error"]
-        api = ApiError(err.code, e.get("code"), e.get("message", ""), e.get("request_id"))
+        # only our code and request id, and a message that holds no run of the key: a broken or hostile proxy could
+        # quote the key in any of them
+        message = e.get("message", "")
+        if not isinstance(message, str) or _shares_key(message, key):
+            message = f"HTTP {err.code}"
+        code, request_id = _code_of(e.get("code"), key) or None, _request_id_of(e.get("request_id"), key)
+        api = ApiError(err.code, code, message, request_id)
     except Exception:
         api = ApiError(err.code, "http_error", f"HTTP {err.code}")
-    api.retry_after = retry_after
+    api.retry_after = None if isinstance(retry_after, str) and _shares_key(retry_after, key) else retry_after
     return api
 
 
@@ -225,24 +282,29 @@ def wait(client, job_id, until, max_wait):
 
 def download(client, job_id, out_path):
     """Writes the results CSV to `out_path` only once all of it arrived (a cut-off download leaves no file)."""
-    tmp = out_path + ".part"
+    tmp = ""  # the part file, once created
     with client.request("GET", f"/v1/bulk/{urllib.parse.quote(job_id)}/results?filter=all&columns=original",
                         accept="text/csv", long=True) as res:
         length = res.headers.get("Content-Length")
         size = 0
         try:
-            with open(tmp, "wb") as f:
+            # a new file with a random name, created here and owned by us (never an existing file or link)
+            fd, tmp = tempfile.mkstemp(prefix=os.path.basename(out_path) + ".", suffix=".part",
+                                       dir=os.path.dirname(os.path.abspath(out_path)))
+            with os.fdopen(fd, "wb") as f:
                 while True:
                     try:
                         chunk = res.read(64 * 1024)
                     except (OSError, http.client.HTTPException) as err:
-                        raise _network_error(client.origin, err) from None
+                        raise _network_error(client.origin, err, client.key) from None
                     if not chunk:
                         break
                     size += len(chunk)
                     f.write(chunk)
             if length is not None and length.isdigit() and size != int(length):
-                raise _network_error(client.origin, f"the results ended after {size} of {length} bytes")
+                raise _network_error(
+                    client.origin, f"the results ended after {size} of {length} bytes", client.key
+                )
         except BaseException:
             if os.path.exists(tmp):
                 os.remove(tmp)

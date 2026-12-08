@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs an email-validation.org API key with the bulk scope (EV_API_KEY) and HTTPS access to api.email-validation.org, or the email-validation.org MCP connector.
 metadata:
   publisher: email-validation.org
-  version: "1.0.1"
+  version: "1.0.4"
   docs: https://email-validation.org/docs/bulk/
 ---
 

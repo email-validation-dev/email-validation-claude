@@ -1,0 +1,12 @@
+{
+  "name": "email-validation-lists",
+  "displayName": "Email Validation (bulk list skill)",
+  "version": "1.0.4",
+  "description": "Check email lists with email-validation.org from Claude: the validate-email-list skill and the remote MCP server it uses, with a sign-in (OAuth) and no API key to set up.",
+  "author": { "name": "email-validation.org", "url": "https://email-validation.org" },
+  "homepage": "https://email-validation.org/docs/mcp/",
+  "privacyPolicyUrl": "https://email-validation.org/legal/privacy/",
+  "icon": ".claude-plugin/icon.png",
+  "license": "MIT",
+  "keywords": ["email", "email-validation", "email-verification", "list-cleaning", "bulk"]
+}

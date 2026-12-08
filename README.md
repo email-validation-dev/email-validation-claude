@@ -19,6 +19,18 @@ and a suggested action.
 /plugin install email-validation@email-validation
 ```
 
+This repository holds two plugin folders:
+
+- **`plugin/`, the `email-validation` plugin** (this one, installed by the commands above): for Claude Code, with an
+  API key from the `EV_API_KEY` environment variable (a daily credit cap of your choice) and the skill's script for
+  list files on your computer.
+- **`directory/`, the `email-validation-lists` plugin, "Email Validation (bulk list skill)"**: the variant for
+  Claude's plugin directory (claude.ai, Cowork, Claude Desktop and Claude Code). It holds no code and no key: the
+  skill uses the MCP tools only, and you connect the server by signing in to your email-validation.org account
+  (OAuth). See `directory/README.md`.
+
+Install one of the two, not both: each adds the same `email-validation` server.
+
 ## Before you start
 
 1. Sign in or create an account at https://email-validation.org/signin/, then create an API key under **API keys**
