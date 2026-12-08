@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs the email-validation MCP server of this plugin, connected with an email-validation.org sign-in. No API key and no network access from code execution.
 metadata:
   publisher: email-validation.org
-  version: "1.0.4"
+  version: "1.0.5"
   docs: https://email-validation.org/docs/bulk/
 ---
 
