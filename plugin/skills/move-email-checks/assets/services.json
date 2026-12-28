@@ -1,0 +1,416 @@
+{
+  "services": [
+    {
+      "id": "bouncer",
+      "name": "Bouncer",
+      "hosts": ["usebouncer.com"],
+      "packages": [],
+      "fields": [
+        ["`status`", "`status`, and decide by `action`", "The same field name with other words, see below."],
+        ["`reason`", "`reason`", "Other words. Do not compare them with ours."],
+        [
+          "`domain.disposable`",
+          "`disposable`",
+          "Theirs is `yes`, `no` or `unknown`; ours is `true`, `false` or `null`."
+        ],
+        ["`domain.acceptAll`", "`catch_all_domain`", "The same difference."],
+        ["`domain.free`", "`free_email`", "The same difference."],
+        ["`account.role`", "`role_account`", "The same difference."],
+        [
+          "`account.fullMailbox`",
+          "`reason: mailbox_full`",
+          "With us the status is then `invalid`. It can take mail again: hold the address, do not remove it, and check it again when it is next needed, 24 hours later at the earliest."
+        ],
+        ["`didYouMean`", "`did_you_mean`", "Theirs is missing without a suggestion, ours is `null`."],
+        [
+          "`score`, `toxic`, `toxicity`",
+          "no counterpart",
+          "Take out what depends on them, or ask the developer for a rule with `action`."
+        ],
+        ["`provider`, `dns.record`", "`smtp_provider`, `mx_record`", ""],
+        ["`retryAfter`", "`action: retry_later`", "Theirs is a time. Check an `unknown` address again later."]
+      ],
+      "results": {
+        "status": [
+          {
+            "word": "deliverable",
+            "status": "valid"
+          },
+          {
+            "word": "risky",
+            "status": null,
+            "note": "disposable when `domain.disposable` is yes, catch_all when `domain.acceptAll` is yes; otherwise a person decides"
+          },
+          {
+            "word": "undeliverable",
+            "status": "invalid"
+          },
+          {
+            "word": "unknown",
+            "status": "unknown"
+          }
+        ],
+        "reason": [
+          {
+            "word": "accepted_email",
+            "status": "valid"
+          },
+          {
+            "word": "low_deliverability",
+            "status": null
+          },
+          {
+            "word": "low_quality",
+            "status": null
+          },
+          {
+            "word": "invalid_email",
+            "status": "invalid"
+          },
+          {
+            "word": "invalid_domain",
+            "status": "invalid"
+          },
+          {
+            "word": "rejected_email",
+            "status": "invalid"
+          },
+          {
+            "word": "dns_error",
+            "status": "unknown"
+          },
+          {
+            "word": "unavailable_smtp",
+            "status": "unknown"
+          },
+          {
+            "word": "unsupported",
+            "status": "unknown"
+          },
+          {
+            "word": "timeout",
+            "status": "unknown"
+          },
+          {
+            "word": "unknown",
+            "status": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "debounce",
+      "name": "DeBounce",
+      "hosts": ["debounce.io"],
+      "packages": [],
+      "fields": [
+        ["`success: \"1\"`", "no counterpart", "Test our HTTP status instead: 200 is a result."],
+        [
+          "`debounce.code`",
+          "`status`, and decide by `action`",
+          "A text with a number. Read it before `result`: it says more."
+        ],
+        [
+          "`debounce.result`, `debounce.reason`",
+          "`status`, `reason`",
+          "`reason` can hold two words, such as `Bounce, Role`."
+        ],
+        [
+          "`debounce.send_transactional`",
+          "no counterpart",
+          "`1` does not mean that the mailbox exists: their guide counts accept-all and unknown addresses as good enough for a sign-up. Use `action`."
+        ],
+        ["`debounce.role`", "`role_account`", "Theirs is a text, `\"true\"` or `\"false\"`."],
+        ["`debounce.free_email`", "`free_email`", "The same."],
+        ["`debounce.did_you_mean`", "`did_you_mean`", "Theirs is an empty text without a suggestion, ours is `null`."],
+        ["`balance`", "`X-Credits-Remaining`", "With us a response header."]
+      ],
+      "results": {
+        "code": [
+          {
+            "word": "1",
+            "status": "invalid",
+            "note": "Syntax"
+          },
+          {
+            "word": "2",
+            "status": "valid",
+            "action": "remove",
+            "note": "Spam Trap: with us `valid`, with the reason `spamtrap` and the action `remove`"
+          },
+          {
+            "word": "3",
+            "status": "disposable",
+            "note": "Disposable"
+          },
+          {
+            "word": "4",
+            "status": "catch_all",
+            "note": "Accept-All"
+          },
+          {
+            "word": "5",
+            "status": "valid",
+            "note": "Deliverable"
+          },
+          {
+            "word": "6",
+            "status": "invalid",
+            "note": "Invalid"
+          },
+          {
+            "word": "7",
+            "status": "unknown",
+            "note": "Unknown"
+          }
+        ],
+        "result": [
+          {
+            "word": "Safe to Send",
+            "status": "valid"
+          },
+          {
+            "word": "Invalid",
+            "status": "invalid"
+          },
+          {
+            "word": "Risky",
+            "status": null,
+            "note": "read `code`; without it a person decides"
+          },
+          {
+            "word": "Unknown",
+            "status": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kickbox",
+      "name": "Kickbox",
+      "hosts": ["kickbox.com"],
+      "packages": ["kickbox", "kickbox/kickbox"],
+      "fields": [
+        [
+          "`result`",
+          "`status`, and decide by `action`",
+          "See the words below. `risky` has no counterpart: look at `disposable` and the accept-all flag below."
+        ],
+        ["`reason`", "`reason`", "Other words. Do not compare them with ours."],
+        ["`disposable`", "`disposable`", ""],
+        ["`role`", "`role_account`", ""],
+        ["`free`", "`free_email`", ""],
+        ["the accept-all flag (its two words with an underscore between them)", "`catch_all_domain`", ""],
+        ["`did_you_mean`", "`did_you_mean`", "Both are `null` without a suggestion."],
+        ["`user`, `domain`", "`account`, `domain`", ""],
+        [
+          "`sendex`",
+          "no counterpart",
+          "A score. Take out what depends on it, or ask the developer for a rule with `action`."
+        ],
+        ["`success`", "no counterpart", "Test our HTTP status instead: 200 is a result."],
+        ["`X-Kickbox-Balance`", "`X-Credits-Remaining`", "A response header on both sides."]
+      ],
+      "results": {
+        "result": [
+          {
+            "word": "deliverable",
+            "status": "valid"
+          },
+          {
+            "word": "undeliverable",
+            "status": "invalid"
+          },
+          {
+            "word": "risky",
+            "status": null,
+            "note": "disposable when `disposable` is true, catch_all when the accept-all flag is true; otherwise a person decides"
+          },
+          {
+            "word": "unknown",
+            "status": "unknown"
+          }
+        ],
+        "reason": [
+          {
+            "word": "invalid_email",
+            "status": "invalid"
+          },
+          {
+            "word": "invalid_domain",
+            "status": "invalid"
+          },
+          {
+            "word": "rejected_email",
+            "status": "invalid"
+          },
+          {
+            "word": "accepted_email",
+            "status": "valid"
+          },
+          {
+            "word": "low_quality",
+            "status": null
+          },
+          {
+            "word": "low_deliverability",
+            "status": null
+          },
+          {
+            "word": "no_connect",
+            "status": "unknown"
+          },
+          {
+            "word": "timeout",
+            "status": "unknown"
+          },
+          {
+            "word": "invalid_smtp",
+            "status": "unknown"
+          },
+          {
+            "word": "unavailable_smtp",
+            "status": "unknown"
+          },
+          {
+            "word": "unexpected_error",
+            "status": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "id": "millionverifier",
+      "name": "MillionVerifier",
+      "hosts": ["millionverifier.com"],
+      "packages": [],
+      "fields": [
+        ["`result`, `resultcode`", "`status`, and decide by `action`", "See the words below."],
+        [
+          "`quality`",
+          "no counterpart",
+          "Their page lists `good`, `bad` and `risky` without saying what they mean. Do not decide by it."
+        ],
+        ["`subresult`", "no counterpart", "Their page lists the words without a meaning. Our `reason` says why."],
+        ["`free`", "`free_email`", ""],
+        ["`role`", "`role_account`", ""],
+        ["`didyoumean`", "`did_you_mean`", "Ours is `null` without a suggestion."],
+        ["`credits`", "`X-Credits-Remaining`", "With us a response header."],
+        ["`error`", "the HTTP status and `error.code`", ""],
+        [
+          "`executiontime`, `livemode`",
+          "no counterpart",
+          "Remove them. Our free test addresses are on `sandbox.email-validation.org`."
+        ]
+      ],
+      "results": {
+        "result": [
+          {
+            "word": "ok",
+            "status": "valid"
+          },
+          {
+            "word": "catch_all",
+            "status": "catch_all"
+          },
+          {
+            "word": "unknown",
+            "status": "unknown"
+          },
+          {
+            "word": "error",
+            "status": "unknown"
+          },
+          {
+            "word": "disposable",
+            "status": "disposable"
+          },
+          {
+            "word": "invalid",
+            "status": "invalid"
+          }
+        ],
+        "resultcode": [
+          {
+            "word": "1",
+            "status": "valid"
+          },
+          {
+            "word": "2",
+            "status": "catch_all"
+          },
+          {
+            "word": "3",
+            "status": "unknown"
+          },
+          {
+            "word": "4",
+            "status": "unknown"
+          },
+          {
+            "word": "5",
+            "status": "disposable"
+          },
+          {
+            "word": "6",
+            "status": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "id": "neverbounce",
+      "name": "NeverBounce",
+      "hosts": ["neverbounce.com"],
+      "packages": [
+        "neverbounce",
+        "neverbounce_sdk",
+        "neverbounce/neverbounce-php",
+        "NeverBounce.SDK",
+        "github.com/NeverBounce/NeverBounceApi-Go"
+      ],
+      "fields": [
+        [
+          "`status: success`",
+          "no counterpart",
+          "Theirs says that the request worked. Test our HTTP status instead: 200 is a result."
+        ],
+        ["`result`", "`status`, and decide by `action`", "See the words below."],
+        [
+          "`flags` with `disposable_email`",
+          "`disposable`",
+          "A field of its own. It can be `true` beside `invalid` and `unknown`."
+        ],
+        ["`flags` with `role_account`", "`role_account`", ""],
+        ["`flags` with `free_email_host`", "`free_email`", ""],
+        ["`flags` with `accepts_all`", "`catch_all_domain`", ""],
+        ["`suggested_correction`", "`did_you_mean`", "Theirs is an empty text without a suggestion, ours is `null`."],
+        ["`execution_time`, `retry_token`", "no counterpart", "Remove them."]
+      ],
+      "results": {
+        "result": [
+          {
+            "word": "valid",
+            "status": "valid"
+          },
+          {
+            "word": "invalid",
+            "status": "invalid"
+          },
+          {
+            "word": "disposable",
+            "status": "disposable"
+          },
+          {
+            "word": "catchall",
+            "status": "catch_all"
+          },
+          {
+            "word": "unknown",
+            "status": "unknown"
+          }
+        ]
+      }
+    }
+  ]
+}

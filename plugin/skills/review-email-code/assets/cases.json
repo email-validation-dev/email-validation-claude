@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "id": "plus_tag",
+      "address": "ann+news@example.com",
+      "expect": "accepted, and stored and sent to as typed",
+      "why": "Everything before the @ belongs to the receiving server. Without the tag, the mail goes to another address, or nowhere."
+    },
+    {
+      "id": "capitals_before_the_at",
+      "address": "Ann.Lee@example.com",
+      "expect": "stored and sent to as typed; compared with others in lower case (A to Z)",
+      "why": "RFC 5321, 2.4: the part before the @ must be treated as case sensitive by everybody but the receiving server."
+    },
+    {
+      "id": "capitals_after_the_at",
+      "address": "ann@EXAMPLE.com",
+      "expect": "the same as ann@example.com",
+      "why": "RFC 5321, 2.4: a domain has no case."
+    },
+    {
+      "id": "international_domain",
+      "address": "ann@bücher.example",
+      "expect": "accepted",
+      "why": "Domains can hold letters of any script (RFC 5890)."
+    },
+    {
+      "id": "international_domain_encoded",
+      "address": "ann@xn--bcher-kva.example",
+      "expect": "accepted",
+      "why": "The same domain as bücher.example, in the form that DNS uses."
+    },
+    {
+      "id": "long_ending",
+      "address": "ann@example.photography",
+      "expect": "accepted",
+      "why": "The last part of a domain can have up to 63 characters."
+    },
+    {
+      "id": "two_part_ending",
+      "address": "ann@mail.example.co.uk",
+      "expect": "accepted",
+      "why": "A domain can have any number of parts."
+    },
+    {
+      "id": "apostrophe",
+      "address": "o'neil@example.com",
+      "expect": "accepted, and nothing breaks where it is shown or stored",
+      "why": "RFC 5322, 3.2.3 allows it, and names have it."
+    },
+    {
+      "id": "no_at",
+      "address": "ann.example.com",
+      "expect": "refused",
+      "why": "A looser check still has to refuse what is no address."
+    }
+  ]
+}

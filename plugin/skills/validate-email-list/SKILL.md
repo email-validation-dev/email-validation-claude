@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs an email-validation.org API key with the bulk scope (EV_API_KEY) and HTTPS access to api.email-validation.org, or the email-validation.org MCP connector.
 metadata:
   publisher: email-validation.org
-  version: "1.0.4"
+  version: "1.0.13"
   docs: https://email-validation.org/docs/bulk/
 ---
 
@@ -14,6 +14,9 @@ metadata:
 Checks every address of a list once and sorts the results into keep, review and remove. One credit per unique
 address that needs a check; duplicates, malformed addresses and test addresses are free, and credits for `unknown`
 results come back when the job ends.
+
+**A CSV or XLSX file, and clean files wanted?** Use the skill `clean-email-list` instead, unless this skill already
+made a job for that list: the two do not know of each other's checks, so using both would pay twice.
 
 ## Rules
 
@@ -28,7 +31,7 @@ results come back when the job ends.
 ## Pick the route
 
 1. **You can run shell commands** (Claude Code, or any environment with `python3`): use the script
-   `scripts/validate_list.py` (Python 3.8+, standard library only), as in "With the script". It uploads the file as it
+   `scripts/validate_list.py` (Python, standard library only), as in "With the script". It uploads the file as it
    is, starts the job after the person's yes and downloads the per-address results. If `check` answers
    `missing_key`, or `network_error` before any job id was printed (on standard error or in its output), go to 2.
    **Once a list has a job id, never take route 2 for it:** an error after that, above all after `start`, may mean
@@ -49,6 +52,7 @@ The script prints one JSON object. Exit codes:
 - 0: done.
 - 1: an error. Either the API refused (`error.code`, `error.message`, `error.request_id`) or the job failed, was
   cancelled or expired (`job.status`, `job.error_code`).
+- 2: an argument is wrong; nothing was sent.
 - 3: the job needs the person's action (`job.error_code`, for example `insufficient_credits`).
 - 4: not finished yet: still running after `--wait` seconds (default 90; each request's timeout is what is left of it,
   at most 60 s, and none is sent once it has run out), `--wait` ran out before the job was started (`"started":
@@ -99,9 +103,9 @@ processing needs it. A job lives on the host that created it, so pass `--eu` to 
 3. Every bulk answer has `next_step`: do what it says. While the job runs, call `get_bulk_job` after `retry_after_s`
    seconds until `completed`, `failed` or `cancelled` (each call waits up to 20 seconds, so short lists finish in one).
    A job that stays `ready` with an `error_code` needs the person's action: stop and report it.
-4. A `completed` answer has the counts by status and `results_url`, a link to the results CSV that works for 15
-   minutes: report the counts and give the person the link (call `get_bulk_job` again for a fresh one). Do not open
-   it yourself. The rows themselves are not returned to the model.
+4. A `completed` answer has the counts by status and `results_page`, the list's page in the email-validation.org
+   dashboard: report the counts and give the person that address. They sign in there and download the results CSV.
+   The rows themselves are not returned to the model.
 
 ## Read the results
 
@@ -114,7 +118,7 @@ address such as info@ has `send_with_caution`):
 |---|---|---|
 | `send` | `valid` | Keep. |
 | `send_with_caution` | `catch_all`, or `valid` with a warning reason | Cannot be fully confirmed, or a role address. Keep for low-risk sends, or segment. |
-| `remove` | `invalid`, `disposable`, or `valid` with a reason such as `spamtrap` or `complainer` | Remove. |
+| `remove` | `invalid`, `disposable`, or `valid` with a reason such as `spamtrap` or `complainer` | Remove. A full mailbox (`mailbox_full`) only sits out this send: check it again after 24 hours. |
 | `retry_later` | `unknown` | Could not be checked now (no credit used). Check again later. |
 
 Report the totals per group, the credits charged (`credits_charged`), the most common `ev_reason` values in each
@@ -129,6 +133,10 @@ Results are kept for 30 days on the server.
 | `forbidden` | The key lacks the `bulk` scope, or the account uses EU-only processing (add `--eu`). |
 | `insufficient_credits`, `key_daily_cap` | Buy credits at https://email-validation.org/pricing/ or raise the key's daily cap. |
 | `payload_too_large`, `too_many_rows` | Split the list, or upload it in the dashboard (larger files). |
+| `file_exists` | `--out` names a file that already exists. Choose a new `.csv` name. When the message says that this command sent nothing, a job started earlier still goes on. |
+| `file_error` | A file or folder cannot be read or written: the message says which. |
+| `not_a_list` | `check` takes a `.csv` or `.txt` file, or `-`. |
+| `no_addresses` | The list holds no email address, so nothing was sent. |
 | `rate_limited` | Wait the seconds the message gives, then run the command again. |
 | `network_error` | No route to the API, or the connection dropped. In claude.ai, code execution needs network access for `api.email-validation.org`. When the output names a `job_id`, the job exists: run `status job_…`, never create it again. |
 

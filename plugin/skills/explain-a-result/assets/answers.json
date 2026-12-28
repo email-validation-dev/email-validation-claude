@@ -1,0 +1,280 @@
+{
+  "statuses": {
+    "valid": {
+      "meaning": "The mail server accepts mail for this address, so mail sent to it should arrive.",
+      "action": "send"
+    },
+    "invalid": {
+      "meaning": "Mail sent to this address will not arrive, so it should come off your list.",
+      "action": "remove"
+    },
+    "catch_all": {
+      "meaning": "The domain accepts mail for every address, so we cannot confirm that this particular mailbox exists.",
+      "action": "send_with_caution"
+    },
+    "unknown": {
+      "meaning": "We could not get a definite answer this time, so no credit is used and a later retry often succeeds.",
+      "action": "retry_later"
+    },
+    "disposable": {
+      "meaning": "The address comes from a throwaway mail service whose inboxes are soon abandoned, so remove it.",
+      "action": "remove"
+    }
+  },
+  "actions": {
+    "send": "Keep the address and send to it as usual.",
+    "send_with_caution": "Send only if the address matters to you, and watch bounces and complaints for this segment.",
+    "remove": "Remove the address from your list or ask for another one.",
+    "retry_later": "Check the address again later; the answer often becomes definite on a second try."
+  },
+  "reasons": {
+    "accepted": {
+      "status": "valid",
+      "action": "send",
+      "meaning": "The mail server confirmed that this mailbox exists and accepts messages.",
+      "say": "Your address works.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#accepted"
+    },
+    "alias": {
+      "status": "valid",
+      "action": "send",
+      "meaning": "The address is an alias that forwards to another mailbox and accepts mail, though delivery past the forward depends on that mailbox.",
+      "say": "Your address works.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#alias"
+    },
+    "normalized": {
+      "status": "valid",
+      "action": "send",
+      "meaning": "We corrected a harmless formatting detail in the address, and the corrected address accepts mail.",
+      "say": "Your address works. We corrected a small thing in how it was written.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#normalized"
+    },
+    "low_engagement": {
+      "status": "valid",
+      "action": "send_with_caution",
+      "meaning": "The mailbox works, but it looks like a secondary address that its owner seldom reads.",
+      "say": "Your address works. Do you read mail there often? If not, another one may be better.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#low_engagement"
+    },
+    "high_engagement": {
+      "status": "valid",
+      "action": "send",
+      "meaning": "The mailbox works and shows signs of a person who reads mail regularly.",
+      "say": "Your address works.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#high_engagement"
+    },
+    "trusted_catch_all": {
+      "status": "valid",
+      "action": "send",
+      "meaning": "The domain accepts mail for any address, but mail sent to it has a strong record of arriving.",
+      "say": "Your address works.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#trusted_catch_all"
+    },
+    "ai_agent": {
+      "status": "valid",
+      "action": "send_with_caution",
+      "meaning": "The mailbox accepts mail and appears to be handled by an automated system rather than a person.",
+      "say": "Your address works. Is there also one that a person reads?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#ai_agent"
+    },
+    "role_account": {
+      "status": "valid",
+      "action": "send_with_caution",
+      "meaning": "The address belongs to a team or function, such as info@ or sales@, rather than to one person.",
+      "say": "This looks like the address of a team. Is there also one of your own?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/valid/#role_account"
+    },
+    "abuse_linked": {
+      "status": "valid",
+      "action": "remove",
+      "meaning": "The address is associated with spam, abuse or automated sign-ups.",
+      "say": "We cannot use this address. Please give us another one.",
+      "inside": true,
+      "docs": "https://email-validation.org/docs/statuses/valid/#abuse_linked"
+    },
+    "suppressed": {
+      "status": "valid",
+      "action": "remove",
+      "meaning": "The address appears on widely shared do-not-contact lists, often after earlier bounces or complaints.",
+      "say": "We cannot use this address. Please give us another one.",
+      "inside": true,
+      "docs": "https://email-validation.org/docs/statuses/valid/#suppressed"
+    },
+    "trap_pattern": {
+      "status": "valid",
+      "action": "remove",
+      "meaning": "The address follows patterns that traps often use, so mailing it can damage your sender reputation.",
+      "say": "We cannot use this address. Please give us another one.",
+      "inside": true,
+      "docs": "https://email-validation.org/docs/statuses/valid/#trap_pattern"
+    },
+    "spamtrap": {
+      "status": "valid",
+      "action": "remove",
+      "meaning": "The address is believed to exist only to catch senders who mail lists without consent.",
+      "say": "We cannot use this address. Please give us another one.",
+      "inside": true,
+      "docs": "https://email-validation.org/docs/statuses/valid/#spamtrap"
+    },
+    "complainer": {
+      "status": "valid",
+      "action": "remove",
+      "meaning": "The person behind this address often reports legitimate mail as spam.",
+      "say": "We cannot use this address. Please give us another one.",
+      "inside": true,
+      "docs": "https://email-validation.org/docs/statuses/valid/#complainer"
+    },
+    "no_mailbox": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The domain receives mail, but this particular mailbox does not exist.",
+      "say": "Mail to this address comes back: there is no such mailbox. Is there a typing mistake?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#no_mailbox"
+    },
+    "no_inbound_mail": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The domain does not accept incoming mail, so messages to any address on it are turned away.",
+      "say": "This domain takes no mail. Do you have another address?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#no_inbound_mail"
+    },
+    "invalid_syntax": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The text is not a well-formed email address, or it uses a form the standards allow but almost no mail server accepts, such as a quoted local part or an address literal.",
+      "say": "This is not a complete email address. Please look at it again.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#invalid_syntax"
+    },
+    "likely_typo": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The domain looks like a misspelling of a common mail provider, so check the suggested correction.",
+      "say": "The part after the @ looks mistyped. Please look at it again.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#likely_typo"
+    },
+    "no_dns": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The domain has no DNS records that tell senders where to deliver mail, or it publishes a null MX record saying it accepts no mail.",
+      "say": "The domain after the @ takes no mail. Is it spelled right?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#no_dns"
+    },
+    "mailbox_full": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The mailbox exists but is over its storage limit and is turning away new mail.",
+      "say": "Your mailbox is full, so mail comes back at the moment. Make some room, or use another address.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#mailbox_full"
+    },
+    "unroutable": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The domain points its mail to a server address that cannot be reached on the public internet.",
+      "say": "The mail server of this address cannot be reached. Do you have another address?",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#unroutable"
+    },
+    "unspecified": {
+      "status": "invalid",
+      "action": "remove",
+      "meaning": "The address does not accept mail, but the exact cause is not known.",
+      "say": "This address does not accept mail. Please check it, or use another address.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/invalid/#unspecified"
+    },
+    "catch_all": {
+      "status": "catch_all",
+      "action": "send_with_caution",
+      "meaning": "The domain accepts mail for every address, so this specific mailbox cannot be confirmed.",
+      "say": "We cannot confirm this address. Please look whether it is spelled right.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/catch-all/#catch_all"
+    },
+    "role_catch_all": {
+      "status": "catch_all",
+      "action": "send_with_caution",
+      "meaning": "A team or function address on a domain that accepts mail for every address.",
+      "say": "We cannot confirm this address. Please look whether it is spelled right.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/catch-all/#role_catch_all"
+    },
+    "forwarding_domain": {
+      "status": "catch_all",
+      "action": "send_with_caution",
+      "meaning": "The domain only relays mail to mailboxes elsewhere, which hides whether the final mailbox exists.",
+      "say": "We cannot confirm this address. Please look whether it is spelled right.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/catch-all/#forwarding_domain"
+    },
+    "disposable": {
+      "status": "disposable",
+      "action": "remove",
+      "meaning": "The address comes from a throwaway mail service whose inboxes are usually abandoned quickly.",
+      "say": "Please use an address that you keep. We cannot reach you at this one for long.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/disposable/#disposable"
+    },
+    "server_unavailable": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "The mail server refused or dropped our connection, so the mailbox could not be checked.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#server_unavailable"
+    },
+    "temporary_error": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "The mail server reported a temporary problem while we were checking the address.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#temporary_error"
+    },
+    "greylisted": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "The mail server asked us to come back later, which is a common anti-spam delay.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#greylisted"
+    },
+    "anti_spam_block": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "An anti-spam system in front of the mail server stopped our check before it could finish.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#anti_spam_block"
+    },
+    "timeout": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "The check did not finish within the time limit, so we stopped waiting and charged nothing.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#timeout"
+    },
+    "internal_error": {
+      "status": "unknown",
+      "action": "retry_later",
+      "meaning": "We could not finish the check of this address on our side, so no credit is used.",
+      "say": "We could not check your address just now. That says nothing about it.",
+      "inside": false,
+      "docs": "https://email-validation.org/docs/statuses/unknown/#internal_error"
+    }
+  }
+}

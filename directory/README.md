@@ -5,10 +5,10 @@ things in one install:
 
 - **The `validate-email-list` skill**, which tells Claude how to check a list (a CSV file, a text file or pasted
   addresses): show the cost first, start only after your yes, wait for the job, then report how many addresses to
-  keep, review and remove, with a link to the per-address results.
+  keep, review and remove, with the dashboard page that has the per-address results.
 - **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with six tools: `validate_email`
   (one address), `get_credits` (your balance), and `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
-  `cancel_bulk_job` (a list of up to 10,000 addresses, with a link to its results).
+  `cancel_bulk_job` (a list of up to 10,000 addresses).
 
 Every check returns one of five statuses: `valid`, `invalid`, `catch_all`, `unknown` or `disposable`, with a reason
 and a suggested action.
@@ -24,9 +24,9 @@ and a suggested action.
    no_mailbox@sandbox.email-validation.org." Addresses on `sandbox.email-validation.org` are free test addresses
    (https://email-validation.org/docs/test-addresses/).
 
-A signed-in app has no daily credit cap: it can spend up to your balance, so keep tool confirmations on. Claude
-shows the cost of a list and asks before it starts one. Disconnect the app at any time under **API keys** →
-**Connected apps** in the email-validation.org dashboard.
+A signed-in app has no daily credit cap unless you set one when you allow it: without one it can spend up to your
+balance, so keep tool confirmations on. Claude shows the cost of a list and asks before it starts one. Disconnect the
+app at any time under **API keys** → **Connected apps** in the email-validation.org dashboard.
 
 Accounts with EU-only processing connect to `https://api-eu.email-validation.org/mcp` instead, as a custom connector
 (https://email-validation.org/docs/eu-data-residency/).
@@ -36,8 +36,8 @@ Accounts with EU-only processing connect to `https://api-eu.email-validation.org
 - The plugin holds no code: only this skill's instructions and the server's address. Nothing runs on your computer.
 - The MCP tools send the addresses you ask Claude to check to `https://api.email-validation.org/mcp`, with the
   sign-in token Claude received when you connected. The sign-in itself happens on `https://email-validation.org`.
-- A finished list comes back as counts and a link to its results file, which works for 15 minutes. Claude gives you
-  the link and does not open it.
+- A finished list comes back as counts and the address of its page in the email-validation.org dashboard, where you
+  sign in and download the results.
 - Nothing else: no other host, no analytics.
 
 How email-validation.org handles the addresses you check is described in the privacy policy:

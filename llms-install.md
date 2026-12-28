@@ -21,7 +21,8 @@ Ask the user which one they want. Never ask them to paste the key into the chat.
 
 - **OAuth sign-in (no key):** if the client supports OAuth 2.1 for remote servers, add the server with only its URL
   (leave out `headers`). The client opens email-validation.org in the browser, the user signs in and allows it. The
-  client registers itself with dynamic client registration. A signed-in app has no daily credit cap.
+  client registers itself with dynamic client registration. A signed-in app has no daily credit cap
+  unless you set one when you allow it.
 - **API key:** the user creates one in the dashboard: https://email-validation.org/signin/, then **API keys** →
   **Create API key** (https://email-validation.org/docs/authentication/). Name it after the client (for example
   "Cline"), keep **Validate** and **Account**, tick **Bulk** only for bulk jobs, and set a **Daily credit cap**. The
@@ -52,7 +53,9 @@ offer. Replace `YOUR_API_KEY` with the user's key, or leave out `headers` to sig
 }
 ```
 
-Keep `autoApprove` empty: `validate_email` and `create_bulk_job` spend credits, so each call should be confirmed.
+By default Cline does not ask before a tool runs, and `validate_email` and `create_bulk_job` spend credits. An empty
+`autoApprove` does not change that. To be asked before each call, turn off **Use MCP servers** in Cline's auto-approve
+menu, and start the Cline CLI with `--auto-approve false`. Tell the user this, and keep the key's daily credit cap.
 
 ### Cursor
 
@@ -103,8 +106,8 @@ The server offers six tools:
 | `validate_email` | Checks one address: status, reason and recommended action | 1 credit; `unknown` results are free |
 | `get_credits` | The account's credit balance | Free |
 | `create_bulk_job` | Checks a list of up to 10,000 addresses as one job | 1 credit per unique address that needs a check |
-| `get_bulk_job` | A job's state; a completed job comes with a link to its results CSV | Free |
-| `start_bulk_job` | Starts a job created with `start` set to `false` | Spends the job's credits |
+| `get_bulk_job` | A job's state; a completed job comes with its dashboard page, where the person downloads the results CSV | Free |
+| `start_bulk_job` | Starts a job that waits for your approval | Spends the job's credits |
 | `cancel_bulk_job` | Cancels a job that has not finished | Free |
 
 Every check returns one of five statuses: `valid`, `invalid`, `catch_all`, `unknown` or `disposable`.
@@ -122,8 +125,8 @@ accepted@sandbox.email-validation.org is valid (accepted: Mailbox accepts mail).
 `no_mailbox@sandbox.email-validation.org` returns `invalid`. From a terminal, this request lists the tools:
 
 ```bash
-curl https://api.email-validation.org/mcp \
-  -H "Authorization: Bearer $EV_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$EV_API_KEY" | curl https://api.email-validation.org/mcp \
+  -H @- \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2025-06-18" \

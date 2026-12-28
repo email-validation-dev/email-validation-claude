@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a list of email addresses with the email-validation.org bulk API.
 
-Python 3.8 or later, standard library only. The API key is read from the EV_API_KEY environment variable and never
+Python 3.11 or later, standard library only. The API key is read from the EV_API_KEY environment variable and never
 from the command line, so it does not end up in a shell history or a chat transcript.
 
   validate_list.py check FILE [--column C] [--eu]     upload the list without starting it; prints the cost
@@ -9,7 +9,7 @@ from the command line, so it does not end up in a shell history or a chat transc
   validate_list.py status JOB_ID [--eu]               print the job
   validate_list.py results JOB_ID [--out PATH] [--eu] download the results of a completed job
 
-FILE is a CSV file (any columns; the email column is detected, or name it with --column) or a text file with one
+FILE is a .csv file (any columns; the email column is detected, or name it with --column) or a .txt file with one
 address per line; "-" reads one address per line from standard input. Every command prints one JSON object on
 standard output; "check" also writes {"job_id": ...} to standard error as soon as the job exists, so a command that
 is cut off still names its job. Exit codes: 0 done, 1 error (an API refusal, or a job that failed, was cancelled or
@@ -28,6 +28,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -35,7 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "1.0.4"
+VERSION = "1.0.13"
 API_ORIGINS = ("https://api.email-validation.org", "https://api-eu.email-validation.org")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 TERMINAL = ("completed", "failed", "cancelled", "expired")
@@ -47,6 +48,46 @@ RETRY_STATUSES = (429, 500, 502, 503, 504)
 # what must be left of --wait to send a start or a results download (half of a --wait shorter than twice this): one
 # sent with less would likely time out, a start then unknown and a finished job's download a failure
 MIN_LONG_S = 3.0
+# the largest list the API takes
+MAX_LIST_BYTES = 100_000_000
+# The words of our API: the only ones these scripts show.
+STATUSES = ('valid', 'invalid', 'catch_all', 'unknown', 'disposable')
+ACTIONS = ('send', 'send_with_caution', 'remove', 'retry_later')
+REASONS = (
+    "accepted alias normalized low_engagement high_engagement trusted_catch_all ai_agent role_account "
+    "abuse_linked suppressed trap_pattern spamtrap complainer no_mailbox no_inbound_mail invalid_syntax "
+    "likely_typo no_dns mailbox_full unroutable unspecified catch_all role_catch_all forwarding_domain disposable "
+    "server_unavailable temporary_error greylisted anti_spam_block timeout internal_error"
+).split()
+JOB_STATUSES = (
+    "analyzing ready queued running cancelling finalizing completed failed cancelled expired"
+).split()
+JOB_CODES = (
+    "invalid_csv too_many_rows empty_file email_column_not_found upload_missing pipeline_mismatch "
+    "missing_results internal_error insufficient_credits account_suspended billing_hold invalid_key "
+    "forbidden_scope key_daily_cap upload_expired"
+).split()
+# The error codes, each with our own sentence.
+CODES = {
+    "invalid_request": "Our API cannot use this request: a value in it is not valid.",
+    "unauthorized": "The API key is missing or not valid.",
+    "insufficient_credits": "Not enough credits. A person can buy more in the dashboard.",
+    "forbidden": "This API key may not do this. An account that is checked in the EU only needs --eu.",
+    "forbidden_origin": "This API key may not be used from here.",
+    "not_found": "Not found.",
+    "conflict": "The state of the lists does not allow it. Start or cancel your lists that are waiting, or check the list again.",
+    "length_required": "The request had no length.",
+    "payload_too_large": "The list is too large, or the account stores too many lists.",
+    "rate_limited": "Too many requests. Try again later.",
+    "abuse_throttled": "The account is paused for a while: too many checks ended without a clear result, or an account without "
+                       "a purchase reached its limit for a day. A purchase ends that limit.",
+    "key_daily_cap": "This API key has used its credits for today.",
+    "internal_error": "Something went wrong on our side.",
+    "service_unavailable": "Our service is not available at the moment. Try again later.",
+    "no_capacity": "Checks are limited at the moment. Try again later.",
+}
+NUMBERS = ("total_rows", "unique_emails", "duplicates", "syntax_invalid", "local_answered", "processed", "credits_reserved",
+           "credits_charged", "credits_used", "balance")
 
 
 class ApiError(Exception):
@@ -92,11 +133,43 @@ def _code_of(value, key):
     return value if ok and not _shares_key(value, key) else ""
 
 
+def _known_code(value, codes):
+    """A code of our API; `error` for any other one, and `no_capacity` for the one that says we cannot check now."""
+    if value in codes:
+        return value
+    return "no_capacity" if value.endswith("_capacity") else "error"
+
+
 def _request_id_of(value, key):
-    """A request id of our shape (`req_` and letters or digits), else None."""
-    rest = value[4:] if isinstance(value, str) and value.startswith("req_") else ""
-    ok = 0 < len(rest) <= 60 and rest.isascii() and rest.isalnum()
+    """A request id of our shape (`req_` and 22 letters or digits), else None."""
+    ok = isinstance(value, str) and re.fullmatch("req_[0-9A-Za-z]{22}", value)
     return value if ok and not _shares_key(value, key) else None
+
+
+def _in_our_words(answer):
+    """The answer with each field we use in its own form, and None for any other text in its place."""
+    out = dict(answer)
+    for name, value in answer.items():
+        if value is None:
+            continue
+        if name in NUMBERS:
+            ok = type(value) is int
+        elif name in ("status", "action", "reason"):
+            ok = value in {"status": [*STATUSES, *JOB_STATUSES], "action": ACTIONS, "reason": REASONS}[name]
+        elif name in ("processed_at", "finished_at", "expires_at"):
+            ok = isinstance(value, str) and re.fullmatch(r"[0-9T:.-]{19,29}Z", value)
+        elif name == "id":
+            ok = isinstance(value, str) and re.fullmatch("job_[0-9A-Za-z]{22}", value)
+        elif name == "error_code":
+            out[name], ok = _known_code(str(value), JOB_CODES), True
+        elif name == "counts":
+            counts = value.items() if isinstance(value, dict) else ()
+            out[name], ok = {k: n for k, n in counts if k in STATUSES and type(n) is int}, True
+        else:
+            continue
+        if not ok:
+            out[name] = None
+    return out
 
 
 _DROPPED = object()
@@ -120,7 +193,9 @@ def _without_key(value, key):
 
 
 def _network_error(origin, err, key=""):
-    text = f"Could not reach {origin} or read its answer: {err}"
+    # of an answer that is no HTTP, only the kind of the failure is told
+    said = type(err).__name__ if isinstance(err, http.client.HTTPException) else err
+    text = f"Could not reach {origin} or read its answer: {said}"
     if _shares_key(text, key):
         # the failure's text quotes what the server sent (a status line, say): never with the key in it
         text = f"Could not reach {origin} or read its answer."
@@ -157,8 +232,8 @@ def api_key(env):
 
 
 class Client:
-    def __init__(self, origin, key, timeout=60):
-        self.origin, self.key, self.timeout = origin, key, timeout
+    def __init__(self, origin, key, timeout=60, agent=f"email-validation-claude-skill/{VERSION}"):
+        self.origin, self.key, self.timeout, self.agent = origin, key, timeout, agent
         # time.monotonic() at which the command's `--wait` ends; None: no `--wait` (status, results, the upload)
         self.deadline = None
         # what must be left of `--wait` to send a start or a download (set_wait)
@@ -170,7 +245,8 @@ class Client:
         self.deadline = time.monotonic() + seconds
         self.long_left = min(MIN_LONG_S, seconds / 2)
 
-    def request(self, method, path, body=None, content_type=None, accept="application/json", long=False):
+    def request(self, method, path, body=None, content_type=None, accept="application/json", long=False,
+                idempotency_key=None):
         timeout = self.timeout
         if self.deadline is not None:
             # urllib's timeout bounds each socket operation (connect, each read), not the whole request
@@ -182,9 +258,11 @@ class Client:
         # unredirected: never copied onto another request, whatever happens
         req.add_unredirected_header("Authorization", f"Bearer {self.key}")
         req.add_header("Accept", accept)
-        req.add_header("User-Agent", f"email-validation-claude-skill/{VERSION}")
+        req.add_header("User-Agent", self.agent)
         if content_type:
             req.add_header("Content-Type", content_type)
+        if idempotency_key:
+            req.add_header("Idempotency-Key", idempotency_key)
         try:
             return _OPENER.open(req, timeout=timeout)
         except urllib.error.HTTPError as err:
@@ -195,44 +273,95 @@ class Client:
             # a connection dropped or timed out while the answer was awaited (not wrapped in URLError)
             raise _network_error(self.origin, err, self.key) from None
 
-    def json(self, method, path, body=None, content_type=None, long=False):
-        with self.request(method, path, body, content_type, long=long) as res:
+    def json(self, method, path, body=None, content_type=None, long=False, idempotency_key=None):
+        with self.request(method, path, body, content_type, long=long, idempotency_key=idempotency_key) as res:
             try:
                 raw = res.read()
             except (OSError, http.client.HTTPException) as err:
                 raise _network_error(self.origin, err, self.key) from None
-        answer = _without_key(json.loads(raw.decode("utf-8")), self.key)
-        return None if answer is _DROPPED else answer
+        try:
+            answer = _without_key(json.loads(raw.decode("utf-8")), self.key)
+        except ValueError:
+            answer = None
+        if not isinstance(answer, dict):
+            raise _network_error(self.origin, "it is not a JSON object")
+        answer = _in_our_words(answer)
+        if "id" in answer and answer["id"] is None:
+            raise _network_error(self.origin, "it names no list of ours")
+        return answer
 
 
 def _api_error(err, key=""):
     retry_after = err.headers.get("Retry-After") if err.headers else None
     try:
         e = json.loads(err.read().decode("utf-8"))["error"]
-        # only our code and request id, and a message that holds no run of the key: a broken or hostile proxy could
-        # quote the key in any of them
-        message = e.get("message", "")
-        if not isinstance(message, str) or _shares_key(message, key):
-            message = f"HTTP {err.code}"
+        # only our code and request id, and our own sentence for the code
         code, request_id = _code_of(e.get("code"), key) or None, _request_id_of(e.get("request_id"), key)
-        api = ApiError(err.code, code, message, request_id)
+        code = code and _known_code(code, CODES)
+        api = ApiError(err.code, code, CODES.get(code, f"HTTP {err.code}"), request_id)
     except Exception:
         api = ApiError(err.code, "http_error", f"HTTP {err.code}")
     api.retry_after = None if isinstance(retry_after, str) and _shares_key(retry_after, key) else retry_after
     return api
 
 
-def read_list(path, stdin=sys.stdin):
+def _look_at_name(path, own_name):
+    """A name given with --out must be free. Only the default name, which holds the job's own id, is written again."""
+    if os.path.lexists(path) and not (own_name and os.path.isfile(path) and not os.path.islink(path)):
+        raise ApiError(None, "file_exists", "There is already a file with the name of the results file. It was not "
+                       "changed. Choose a new name with --out.")
+
+
+def _check_out(args):
+    """Looks at the place of the results file before anything is sent, so before a job starts."""
+    path = args.out or default_out(args.job_id)
+    folder, name = os.path.split(os.path.abspath(path))
+    try:
+        _look_at_name(path, args.out is None)
+        # the part file's name is up to 14 bytes longer
+        if not os.path.isdir(folder) or not os.access(folder, os.W_OK | os.X_OK) or len(os.fsencode(name)) > 240:
+            raise ApiError(None, "file_error", "The results file cannot be written there: the folder is missing or "
+                           "not writable, or the name is too long. Choose another name with --out.")
+    except ApiError as err:
+        err.message += " This command sent nothing."
+        err.job_id = args.job_id
+        raise
+
+
+def _has_addresses(body):
+    """A file without a single address is no list: it stays here."""
+    if b"@" not in body:
+        raise ApiError(None, "no_addresses", "There is no email address in this list. Nothing was sent.")
+
+
+def piped():
+    """Standard input as text. A Windows PowerShell 5.1 set to UTF-8 puts one or two byte order marks before what it pipes."""
+    body = sys.stdin.buffer.read()
+    text = body
+    while text.startswith(b"\xef\xbb\xbf"):
+        text = text[3:]
+    return text.decode(sys.stdin.encoding if text == body else "utf-8", sys.stdin.errors)
+
+
+def read_list(path):
     """The upload body and its type: the file's bytes as they are, or standard input's addresses as text."""
     if path == "-":
-        lines = [ln.strip() for ln in stdin.read().splitlines() if ln.strip()]
+        lines = [ln.strip() for ln in piped().splitlines() if ln.strip()]
         if not lines:
             raise ApiError(None, "empty_list", "No addresses on standard input.")
-        return ("\n".join(lines) + "\n").encode("utf-8"), "text/plain"
+        body = ("\n".join(lines) + "\n").encode("utf-8")
+        _has_addresses(body)
+        return body, "text/plain"
+    # a link counts as the file it leads to
+    if not all(name.lower().endswith((".csv", ".txt")) for name in (path, os.path.realpath(path))):
+        raise ApiError(None, "not_a_list", "A list is a .csv or .txt file, or - for standard input. Nothing was sent.")
+    if os.path.getsize(path) > MAX_LIST_BYTES:
+        raise ApiError(None, "payload_too_large", "The list is larger than 100 MB. Split it. Nothing was sent.")
     with open(path, "rb") as f:
-        body = f.read()
+        body = f.read(MAX_LIST_BYTES + 1)
     if not body.strip():
         raise ApiError(None, "empty_list", f"{path} is empty.")
+    _has_addresses(body)
     return body, ("text/csv" if path.lower().endswith(".csv") else "text/plain")
 
 
@@ -267,7 +396,8 @@ def wait(client, job_id, until, max_wait):
                 raise
             job, failed = None, err
             if err.status == 429:
-                delay = max(delay, float(getattr(err, "retry_after", None) or 5))
+                asked = getattr(err, "retry_after", None) or ""
+                delay = max(delay, float(asked) if asked.isascii() and asked.isdigit() else 5.0)
         if job is not None and (until(job) or job.get("status") in TERMINAL or
                                 (job.get("status") == "ready" and job.get("error_code"))):
             return job
@@ -280,11 +410,18 @@ def wait(client, job_id, until, max_wait):
         delay = min(delay * 1.5, 15.0)
 
 
-def download(client, job_id, out_path):
-    """Writes the results CSV to `out_path` only once all of it arrived (a cut-off download leaves no file)."""
+def download(client, job_id, out):
+    """Writes the results CSV to `out` (None: the default name) only once all of it arrived (a cut-off download leaves no file)."""
+    out_path = out or default_out(job_id)
     tmp = ""  # the part file, once created
     with client.request("GET", f"/v1/bulk/{urllib.parse.quote(job_id)}/results?filter=all&columns=original",
                         accept="text/csv", long=True) as res:
+        # a proxy's web page must never be saved as the results
+        kind = res.headers.get_content_type() if res.headers.get("Content-Type") else "no content type"
+        if kind != "text/csv":
+            said = kind if kind in ("text/html", "text/plain", "application/json", "no content type") else "another type"
+            raise ApiError(res.status, "unexpected_response",
+                           f"The API answered with something other than CSV (HTTP {res.status}, {said}).")
         length = res.headers.get("Content-Length")
         size = 0
         try:
@@ -305,11 +442,14 @@ def download(client, job_id, out_path):
                 raise _network_error(
                     client.origin, f"the results ended after {size} of {length} bytes", client.key
                 )
-        except BaseException:
+            _look_at_name(out_path, out is None)  # again: a file may have come to that name since
+            os.replace(tmp, out_path)
+        except BaseException as err:
             if os.path.exists(tmp):
                 os.remove(tmp)
+            if isinstance(err, OSError):
+                raise ApiError(None, "file_error", str(err)) from None
             raise
-    os.replace(tmp, out_path)
     return out_path
 
 
@@ -378,9 +518,8 @@ def finish(client, job_id, args, deadline):
                 "note": f"Still running after {args.wait} s. " + _follow_note(job_id)}, EXIT_WAITING
     result = {"job": summary(done)}
     if done.get("status") == "completed":
-        out = args.out or default_out(job_id)
         try:
-            result["results_csv"] = download(client, job_id, out)
+            result["results_csv"] = download(client, job_id, args.out)
         except ApiError as err:
             result["next"] = f"results {job_id}"
             # not sent for lack of time, or timed out as --wait ran out: --wait ran out, nothing failed
@@ -397,6 +536,7 @@ def finish(client, job_id, args, deadline):
 
 
 def cmd_start(client, args):
+    _check_out(args)
     # one deadline for the whole command: waiting for the analysis and then for the job share `--wait`
     client.set_wait(args.wait)
     deadline = client.deadline
@@ -434,11 +574,24 @@ def cmd_status(client, args):
 
 
 def cmd_results(client, args):
+    _check_out(args)
     try:
-        return {"results_csv": download(client, args.job_id, args.out or default_out(args.job_id))}, 0
+        return {"results_csv": download(client, args.job_id, args.out)}, 0
     except ApiError as err:
         err.job_id = args.job_id
         raise
+
+
+def _job_id(text):
+    if not (len(text) == 26 and text.startswith("job_") and text.isascii() and text[4:].isalnum()):
+        raise argparse.ArgumentTypeError("must be a job id as check printed it (job_ and 22 letters or digits)")
+    return text
+
+
+def _csv_path(text):
+    if not text.lower().endswith(".csv"):
+        raise argparse.ArgumentTypeError("must be the name of a .csv file")
+    return text
 
 
 def _wait_seconds(text):
@@ -457,12 +610,13 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name, target in (("check", "file"), ("start", "job_id"), ("status", "job_id"), ("results", "job_id")):
         s = sub.add_parser(name)
-        s.add_argument(target)
+        s.add_argument(target, type=_job_id if target == "job_id" else str)
         s.add_argument("--eu", action="store_true", help="use the EU API (the list is stored and checked in the EU)")
         if target == "file":
             s.add_argument("--column", help="the email column: a 1-based index or the header name")
         if name in ("start", "results"):
-            s.add_argument("--out", help="where to write the results CSV (default: ./<job_id>-results.csv)")
+            s.add_argument("--out", type=_csv_path,
+                           help="a new .csv file for the results (default: ./<job_id>-results.csv)")
         if name in ("check", "start"):
             s.add_argument("--wait", type=_wait_seconds, default=DEFAULT_WAIT_S,
                            help=f"seconds to wait for the job (default {DEFAULT_WAIT_S})")

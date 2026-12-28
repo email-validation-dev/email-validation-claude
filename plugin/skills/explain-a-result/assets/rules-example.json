@@ -1,0 +1,21 @@
+{
+  "version": "example 1",
+  "rules": [
+    {
+      "when": { "reason": ["role_account"] },
+      "decision": "accept",
+      "because": "We sell to teams, so a team address is fine."
+    },
+    {
+      "when": { "reason": ["mailbox_full"] },
+      "decision": "review",
+      "because": "The person exists. We ask for another address first."
+    }
+  ],
+  "otherwise": {
+    "send": "accept",
+    "send_with_caution": "review",
+    "remove": "refuse",
+    "retry_later": "review"
+  }
+}
