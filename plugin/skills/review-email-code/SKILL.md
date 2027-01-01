@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project; python3 for its search."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Review code that handles email addresses
@@ -30,6 +30,8 @@ git diff main... | python3 "SKILL_FOLDER/scripts/find_email_code.py" --diff
 For a whole project: the same script with the folder in place of `--diff`.
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 Each place is a question, not a mistake. Read the code there, and follow where the value goes. The script does not see everything: look yourself at each new
 or changed line that reads, compares, stores or prints an address. Without a shell, do all of it by reading.

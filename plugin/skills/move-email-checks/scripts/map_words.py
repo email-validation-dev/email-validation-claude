@@ -82,7 +82,8 @@ def main(argv):
     p.add_argument("words", nargs="*", metavar="WORD")
     p.add_argument("--field", help="the field the words come from (default: every field the service documents)")
     p.add_argument("--own", help="the developer's own translation, a JSON file")
-    args = p.parse_args(argv)
+    # Python 3.11's parse_args takes no word after an option that follows SERVICE
+    args = p.parse_intermixed_args(argv)
     service = services.get(args.service)
     table = table_of(service, args.field) if service else {}
     if args.own:

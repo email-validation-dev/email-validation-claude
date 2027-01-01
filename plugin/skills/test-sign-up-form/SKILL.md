@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project, and python3 for the stand-in for our API."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Test the sign-up form
@@ -41,6 +41,8 @@ python3 "SKILL_FOLDER/scripts/stand_in.py" --port 8787
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 Keep it running beside the app. It prints `EV_API_BASE`, `EV_API_KEY` and `EV_REGION`: start the app with them, for the test alone. An app that has our
 address fixed in its code needs a setting for it first. The part before the `@` says what the stand-in answers.

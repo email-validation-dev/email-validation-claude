@@ -1,0 +1,52 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "org.email-validation/validate",
+  "version": "1.1.0",
+  "title": "email-validation.org email validation",
+  "description": "Validate emails and run bulk jobs: status, reason and action for each address. Unknown is free.",
+  "websiteUrl": "https://email-validation.org/docs/mcp/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.email-validation.org/mcp",
+      "supportedProtocolVersions": [
+        "2026-07-28",
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26"
+      ],
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer <API key> or an OAuth 2.1 access token (discovery via WWW-Authenticate; see /auth.md)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://api-eu.email-validation.org/mcp",
+      "supportedProtocolVersions": [
+        "2026-07-28",
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26"
+      ],
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer <API key> or an OAuth 2.1 access token (discovery via WWW-Authenticate; see /auth.md)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "termsOfService": "https://email-validation.org/legal/terms/",
+      "privacyPolicy": "https://email-validation.org/legal/privacy/"
+    }
+  }
+}

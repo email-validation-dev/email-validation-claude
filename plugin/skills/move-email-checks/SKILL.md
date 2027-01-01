@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project, and python3 for its search and the free acceptance test."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Move an app's email checks to email-validation.org
@@ -31,7 +31,7 @@ prove it with a free test.
 python3 "SKILL_FOLDER/scripts/find_calls.py" .
 ```
 
-It only reads. `SKILL_FOLDER` stands for the folder this file is in: write its full path. It names files, lines and the service, never the text of a line. It knows Bouncer, DeBounce, Kickbox, MillionVerifier, NeverBounce. Open the places it
+It only reads. `SKILL_FOLDER` stands for the folder this file is in: write its full path. On Windows write `python` in place of `python3`, or `py -3` when `python` is not found. It names files, lines and the service, never the text of a line. It knows Bouncer, DeBounce, Kickbox, MillionVerifier, NeverBounce. Open the places it
 names, then follow the result: where is it stored, compared, shown, sent on? Look for wrappers and tests too. For another
 service, ask for its documentation as a file; without it, change no word.
 

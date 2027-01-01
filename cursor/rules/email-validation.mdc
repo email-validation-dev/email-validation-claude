@@ -1,0 +1,17 @@
+---
+description: How this project checks email addresses with email-validation.org. Use when you write or change code that calls email-validation.org, or when the developer asks to check that an email address can receive mail.
+alwaysApply: false
+---
+
+- Call email-validation.org from the server only. The secret key comes from the environment variable `EV_API_KEY`: never
+  in browser or app code, in a public variable (`NEXT_PUBLIC_`, `VITE_` and the like), a URL, a log or a committed file.
+- Never ask for the key in the chat, and never open or print a file that holds it.
+- Decide by `action`, never by `status` alone: on `remove`, stop and ask for another address, even when `status` is
+  `valid`. Every other action lets the person go on.
+- `unknown`, an error and no answer let the person go on. They mean "not checked", never "valid".
+- Set a time limit, and do not repeat a check after a timeout or a lost connection: it may have been charged.
+- Check an address once, when it is new or has changed, and keep the result with it.
+- Never log the address, and never send an email to an address to test it.
+- Each check of a real address can use a credit. In tests use a fake answer, or the free addresses on
+  `sandbox.email-validation.org`.
+- To add the check to a form or an import, follow the skill `add-email-validation`.

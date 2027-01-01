@@ -1,0 +1,17 @@
+{
+  "name": "email-validation",
+  "owner": {
+    "name": "Email Validation LLC",
+    "email": "support@email-validation.org"
+  },
+  "metadata": {
+    "description": "Helps you add an email address check to your sign-up form or import, on your own server: a rule and a skill, no code that runs and nothing sent anywhere."
+  },
+  "plugins": [
+    {
+      "name": "email-validation",
+      "source": "./cursor",
+      "description": "Helps you add an email address check to your sign-up form or import, on your own server: a rule and a skill, no code that runs and nothing sent anywhere."
+    }
+  ]
+}

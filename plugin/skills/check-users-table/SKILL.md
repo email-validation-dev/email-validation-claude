@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs a way to run one read-only query, python3, and the skill clean-email-list beside it with its API key."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Audit the users table
@@ -58,6 +58,8 @@ python3 "SKILL_FOLDER/scripts/table_sample.py" draw 'users.csv' --size 1000
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 It writes `users-sample.csv` beside the export and sends nothing.
 

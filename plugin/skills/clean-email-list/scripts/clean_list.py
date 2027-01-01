@@ -9,12 +9,16 @@ the command line. The original file is only read; every new file is written besi
   clean_list.py check FILE --retry                           show the cost of checking the "unknown" addresses again
   clean_list.py check FILE --new                             show the cost without those of a day ago (also with --retry)
   clean_list.py clean FILE --no-check                        after a "no": start nothing, write the files from the answers
+  clean_list.py clean FILE --exact                           also write contacts-clean-exact.csv, for a tool and no spreadsheet
 
 "check" sends the addresses of the list, and no other column, to our API as a list that is not started. "clean" starts
 it only when --approve is exactly the number of credits "check" showed; run it again with the same words while it
 answers with exit code 4. --approve 0 is the yes to a check that costs nothing. --no-check starts nothing; it writes the
 files when every address has an answer. For contacts.csv it writes contacts-clean.csv, contacts-review.csv, contacts-retry.csv,
-contacts-removed.csv and contacts-duplicates.csv: every row with an address is in exactly one of them.
+contacts-removed.csv and contacts-duplicates.csv: every row with an address is in exactly one of them. In all of them a cell that
+a spreadsheet would run as a formula has an apostrophe in front; addresses and plain telephone numbers in the clean file never
+have one of ours. --exact adds the rows of the clean file with every cell under the header as it came: import that file, never open it in a
+spreadsheet.
 
 FILE.email-check.json keeps the ids of the list's checks and no address, so that a list is never paid for twice: an
 address that has a result is not sent again, a new or changed one is. A full mailbox and a catch-all count for 24 hours:
@@ -47,7 +51,7 @@ import zipfile
 
 import validate_list as api
 
-VERSION = "1.5.7"
+VERSION = "1.5.10"
 STATE_SUFFIX = ".email-check.json"
 STATE_FORMAT = 1
 # the credits of an "unknown" result come back, but a mail server that refused to answer needs time before the next try
@@ -78,6 +82,8 @@ BOUNCES_HEADER = ["email", "bounce_class", "bounce_code", "bounces"]
 # only a file of these kinds is a list: any other may hold what must never leave the computer
 LIST_FILES = (".csv", ".txt", ".xlsx")
 BUCKETS = ("clean", "review", "retry", "removed", "duplicates")
+# the clean file once more, with no apostrophe of ours: only when it is asked for
+EXACT = "clean-exact"
 EMAIL_HEADERS = ("email", "e-mail", "email address", "e-mail address", "emailaddress", "email_address", "mail")
 
 
@@ -871,7 +877,7 @@ def cmd_clean(client, state, email_list, args):
     if missing:
         raise Stop("not_checked", "The list has addresses that were not checked. Run check first: it shows the cost.",
                    api.EXIT_ACTION, addresses=len(missing))
-    return {**write_lists(state, email_list, checks), **left}, 0
+    return {**write_lists(state, email_list, checks, args.exact), **left}, 0
 
 
 def _start(client, state, record, job, args):
@@ -937,40 +943,59 @@ def bucket_of(result):
     return "clean" if status == "valid" and action == "send" else "review"
 
 
-def write_lists(state, email_list, checks):
+def write_lists(state, email_list, checks, with_exact=False):
     empty = dict.fromkeys(RESULT_COLUMNS, "")
-    buckets = {name: [] for name in BUCKETS}
+    buckets, exact = {name: [] for name in BUCKETS}, []
     seen = set()
     for row, key in zip(email_list.rows, email_list.keys):
         result = checks.results[key] if key else empty
         name = "review" if not key else "duplicates" if key in seen else bucket_of(result)
         seen.add(key)
-        cells = list(row)
-        if email_list.table.from_xlsx or name == "review":
-            # a person opens the review file; the other files go to a mailing tool as they came. A list that has our
-            # apostrophes already gets no second one: only its addresses were read without
-            kept = email_list.column if key and is_plain(row[email_list.column]) else None
-            cells = [_safe(as_typed(c) if email_list.guarded and i != kept else c) for i, c in enumerate(row)]
-        cells += [""] * (email_list.width - len(row))
-        buckets[name].append(cells + [result[c] for c in RESULT_COLUMNS])
+        # a list that has our apostrophes already gets no second one: only its addresses were read without
+        kept = email_list.column if key and is_plain(row[email_list.column]) else None
+        typed = [as_typed(c) if email_list.guarded and i != kept else c for i, c in enumerate(row)]
+        cells = list(typed)
+        # a person may open any of these files. An address that needs an apostrophe is another address with it, and a mailing
+        # tool would write to that one: a person decides, unless only the space around it needs one
+        if kept is not None and _safe(cells[kept]) != cells[kept]:
+            cells[kept] = cells[kept].strip()
+            if name == "clean" and _safe(cells[kept]) != cells[kept]:
+                name = "review"
+        rest = [""] * (email_list.width - len(row)) + [result[c] for c in RESULT_COLUMNS]
+        buckets[name].append([_safe(c) for c in cells + rest])
+        if name == "clean":
+            exact.append(typed + rest)
     # columns of an earlier check keep their values under another name; the first line follows the rule of the cells
     header = [f"previous_{h}" if h in RESULT_COLUMNS else _safe(h) for h in email_list.header]
     stem = os.path.splitext(email_list.path)[0]
     written = {}
+
+    def write(name, rows, before):
+        """Writes one file; what the state remembers of it."""
+        out = io.StringIO(newline="")
+        writer = csv.writer(out, delimiter=email_list.table.delimiter, lineterminator="\r\n")
+        writer.writerow(header + list(RESULT_COLUMNS))
+        writer.writerows(rows)
+        body = (b"\xef\xbb\xbf" if email_list.table.bom else b"") + out.getvalue().encode("utf-8")
+        path = _write_beside(f"{stem}-{name}.csv", body, before)
+        written[name] = {"rows": len(rows), "file": path}
+        return {"name": os.path.basename(path), "sha256": hashlib.sha256(body).hexdigest()}
+
     for name in BUCKETS:
         before = state.data["files"].get(name)
         if not buckets[name] and not before:
             written[name] = {"rows": 0}
             continue
-        out = io.StringIO(newline="")
-        writer = csv.writer(out, delimiter=email_list.table.delimiter, lineterminator="\r\n")
-        writer.writerow(header + list(RESULT_COLUMNS))
-        writer.writerows(buckets[name])
-        body = (b"\xef\xbb\xbf" if email_list.table.bom else b"") + out.getvalue().encode("utf-8")
-        path = _write_beside(f"{stem}-{name}.csv", body, before)
-        state.data["files"][name] = {"name": os.path.basename(path), "sha256": hashlib.sha256(body).hexdigest()}
+        entry = state.data["files"][name] = write(name, buckets[name], before)
+        # so that our apostrophes are known when this file is cleaned itself
+        state.data["guarded"] = sorted({*_names(state.data.get("guarded")), entry["name"]})
         state.save()
-        written[name] = {"rows": len(buckets[name]), "file": path}
+    # not among "files", which hold each row once. While it is there it is kept up to date: an old one would name addresses
+    # that are not clean any more. One that the person deleted comes back only when it is asked for
+    before = state.data.get("exact")
+    if with_exact or isinstance(before, dict) and os.path.lexists(_beside(email_list.path, before)):
+        state.data["exact"] = write(EXACT, exact, before)
+        state.save()
     reasons = {}
     for result in checks.results.values():
         reasons[result["ev_reason"]] = reasons.get(result["ev_reason"], 0) + 1
@@ -988,10 +1013,13 @@ def write_lists(state, email_list, checks):
 # What a spreadsheet reads as the start of a formula, at the start of a cell and of a part of it. An apostrophe that is typed
 # there counts with it, so that as_typed takes off exactly those of _safe
 _AT_START = re.compile(r"""[\s"']*[=+\-@\t\r＝＋－＠]""")
-_IN_A_PART = r"""(?=[ "']*[=+\-@\t\r＝＋－＠])"""
-# A telephone number, and an address with nothing in it that a formula could use. They stay as they are, or another address
+# (a part that is a telephone number and nothing else stays too: "+1 555, +1 556"). An extension follows a digit: +X12 is a cell
+_EXTENSION = r"""(?:(?:(?<=\d)|(?<=\d ))(?:[xX]|[eE]xt\.?) ?\d{1,6})?"""
+_IN_A_PART = rf"""(?=[ "']*[=+\-@\t\r＝＋－＠])(?![ ]*[+-][\d ()./-]*{_EXTENSION}(?:[,;\t\r\n]|\Z))"""
+# A telephone number or more than one, and an address with nothing in it that a formula could use. They stay as they are, or another address
 # would be checked, or mailed
-_NO_FORMULA = re.compile(r"""[ "']*[+-][\d\s().,/-]*|'*[+\-＋－][\w.'+-]*\w@[\w.-]+""")
+_NO_FORMULA = re.compile(
+    rf"""[ "']*[+-](?:[\d\s().,;/-]|(?<=[,;\n])\+|(?<=[,;] )\+)*{_EXTENSION}|'*[+\-＋－][\w.'+-]*\w@[\w.-]+""")
 
 
 def _safe(cell):
@@ -1028,15 +1056,36 @@ def guarded(path, header):
         return True, True
     if tuple(header[-len(RESULT_COLUMNS):]) != RESULT_COLUMNS:
         return False, False
-    # write_lists: every review file, and every file of an XLSX list
+    # write_lists: every file whose name the list's state has. Before 1.5.10 it had none, and only every review file and every
+    # file of an XLSX list had apostrophes of ours
     name = re.fullmatch(rf"(.*)-({'|'.join(BUCKETS)})(-\d+)?\.csv", path, re.DOTALL)
-    return True, bool(name) and (name[2] == "review" or os.path.lexists(f"{name[1]}.xlsx{STATE_SUFFIX}"))
+    return True, bool(name) and (name[2] == "review" or os.path.lexists(f"{name[1]}.xlsx{STATE_SUFFIX}") or any(
+        os.path.basename(path) in _guarded_names(name[1] + kind + STATE_SUFFIX) for kind in LIST_FILES + tuple(map(str.upper, LIST_FILES))))
+
+
+def _names(value):
+    return [name for name in value if isinstance(name, str)] if isinstance(value, list) else []
+
+
+def _guarded_names(path):
+    """The files with apostrophes of ours that a state names; none when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return _names(data.get("guarded")) if isinstance(data, dict) else []
+
+
+def _beside(path, entry):
+    """The path of a file that the state names."""
+    return os.path.join(os.path.dirname(path), os.path.basename(str(entry.get("name"))))
 
 
 def _write_beside(path, body, before):
     """Writes a new file. Only a file this script wrote, and nobody changed since, is replaced."""
     if before and isinstance(before, dict):
-        mine = os.path.join(os.path.dirname(path), os.path.basename(str(before.get("name"))))
+        mine = _beside(path, before)
         try:
             if not os.path.islink(mine):
                 with open(mine, "rb") as f:
@@ -1080,6 +1129,8 @@ def parser():
             answer.add_argument("--approve", type=int, help="the credits the person said yes to, as check showed them")
             answer.add_argument("--no-check", action="store_true",
                                 help="the person said no: start nothing, write the files from the answers there are")
+            s.add_argument("--exact", action="store_true", help="also write the clean rows with every cell as it came, for a "
+                           "tool that imports them: a spreadsheet may run a formula in that file")
     return p
 
 

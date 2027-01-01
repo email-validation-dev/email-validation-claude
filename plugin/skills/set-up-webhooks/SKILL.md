@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project, and python3 for the free test events."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Set up our webhooks
@@ -72,6 +72,8 @@ python3 "SKILL_FOLDER/scripts/send_test_events.py" http://127.0.0.1:3000/webhook
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 It sends every event, one of them twice, and some that must be refused: a wrong signature, a changed body, an old time, no headers. It reaches
 this computer only. `"passed": true`: go on. Otherwise `failures` says what to change. Mend the handler, not the test.

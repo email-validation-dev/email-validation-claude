@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs python3. A new check of a disputed address needs the email-validation MCP server."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Explain a result
@@ -37,6 +37,8 @@ python3 "SKILL_FOLDER/scripts/explain.py" --file 'results.csv' --row 17
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 ## 2. Explain it
 

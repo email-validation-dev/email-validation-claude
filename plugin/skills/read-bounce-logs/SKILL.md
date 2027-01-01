@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs python3, and the skill clean-email-list beside it."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Read bounce logs
@@ -42,6 +42,8 @@ python3 "SKILL_FOLDER/scripts/read_bounces.py" 'mail.log.1' 'mail.log'
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 File names stand in single quotes, because they can hold characters the shell would act on. If a name itself holds a `'`, write `'\''` in
 its place (in PowerShell `''`). The same for a column name.

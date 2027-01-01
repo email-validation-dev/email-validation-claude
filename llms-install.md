@@ -33,7 +33,8 @@ Ask the user which one they want. Never ask them to paste the key into the chat.
 
 ### Cline
 
-Open the MCP Servers panel, **Configure**, and add this to `cline_mcp_settings.json` under `mcpServers`. Cline needs
+In Cline, choose **Customize** (the wrench), **MCP**, **Edit Configuration**, and add this to
+`cline_mcp_settings.json` under `mcpServers`. Cline needs
 `"type": "streamableHttp"` for this server; without it, Cline uses the older SSE transport, which this server does not
 offer. Replace `YOUR_API_KEY` with the user's key, or leave out `headers` to sign in with OAuth:
 
@@ -99,7 +100,7 @@ For EU data residency, use `https://api-eu.email-validation.org/mcp` as the `url
 
 ## 4. The tools
 
-The server offers six tools:
+The server offers seven tools:
 
 | Tool | What it does | Cost |
 |---|---|---|
@@ -109,13 +110,14 @@ The server offers six tools:
 | `get_bulk_job` | A job's state; a completed job comes with its dashboard page, where the person downloads the results CSV | Free |
 | `start_bulk_job` | Starts a job that waits for your approval | Spends the job's credits |
 | `cancel_bulk_job` | Cancels a job that has not finished | Free |
+| `suggest_typo_fix` | A likely fix for a mistyped domain; checks nothing | Free |
 
 Every check returns one of five statuses: `valid`, `invalid`, `catch_all`, `unknown` or `disposable`.
 
 ## 5. Test it (free)
 
 Addresses on `sandbox.email-validation.org` return a fixed answer and never use a credit
-(https://email-validation.org/docs/test-addresses/). After connecting, check that the server lists six tools, then
+(https://email-validation.org/docs/test-addresses/). After connecting, check that the server lists seven tools, then
 call `validate_email` with `accepted@sandbox.email-validation.org`. The answer starts with:
 
 ```text

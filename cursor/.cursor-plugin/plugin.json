@@ -1,0 +1,13 @@
+{
+  "name": "email-validation",
+  "displayName": "Email Validation",
+  "version": "1.0.0",
+  "description": "Helps you add an email address check to your sign-up form or import, on your own server: a rule and a skill, no code that runs and nothing sent anywhere.",
+  "author": { "name": "Email Validation LLC", "email": "support@email-validation.org" },
+  "homepage": "https://email-validation.org/docs/guides/cursor/",
+  "license": "MIT",
+  "keywords": ["email", "email-validation", "email-verification", "signup", "forms", "api"],
+  "logo": "assets/logo.svg",
+  "rules": "./rules/",
+  "skills": "./skills/"
+}

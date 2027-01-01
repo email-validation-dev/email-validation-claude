@@ -3,9 +3,10 @@
 Validate email addresses and whole lists from Claude with the [email-validation.org](https://email-validation.org/)
 API. The plugin adds these in one install:
 
-- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with six tools: `validate_email`
-  (one address), `get_credits` (your balance), and `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
-  `cancel_bulk_job` (a list of up to 10,000 addresses).
+- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with seven tools: `validate_email`
+  (one address), `get_credits` (your balance), `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
+  `cancel_bulk_job` (a list of up to 10,000 addresses), and `suggest_typo_fix` (a likely fix for a mistyped domain; free,
+  checks nothing).
 - **The `clean-email-list` skill**, for a CSV or XLSX file on your computer: type
   `/email-validation:clean-email-list contacts.csv`. It shows the cost, starts only after your yes, and writes the clean
   rows, the ones to look at, the unknown ones and the removed ones as new files beside the original.
@@ -34,7 +35,7 @@ and a suggested action.
 /plugin install email-validation@email-validation
 ```
 
-This repository holds two plugin folders:
+This repository holds two plugin folders for Claude:
 
 - **`plugin/`, the `email-validation` plugin** (this one, installed by the commands above): for Claude Code, with an
   API key from the `EV_API_KEY` environment variable (a daily credit cap of your choice) and the skill's script for
@@ -45,6 +46,9 @@ This repository holds two plugin folders:
   (OAuth). See `directory/README.md`.
 
 Install one of the two, not both: each adds the same `email-validation` server.
+
+`cursor/` is a plugin for Cursor, and `gemini-extension.json` makes this repository an extension of Gemini CLI, which
+asks for your API key (`EV_API_KEY`) when you install it.
 
 ## Before you start
 
@@ -66,11 +70,11 @@ plugin. Step-by-step setup for an AI agent is in `llms-install.md` at the root o
   residency (https://email-validation.org/docs/eu-data-residency/).
 - **Sign-in:** in a client that supports OAuth, add the server with only its URL and sign in in your browser. Or
   send an API key (created under **API keys** → **Create API key**) as `Authorization: Bearer <your API key>`.
-- **Tools:** `validate_email`, `get_credits`, `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
-  `cancel_bulk_job`.
+- **Tools:** `validate_email`, `get_credits`, `create_bulk_job`, `get_bulk_job`, `start_bulk_job`,
+  `cancel_bulk_job` and `suggest_typo_fix`.
 - **Test:** ask it to validate `accepted@sandbox.email-validation.org` (`valid`, no credit used).
 
-Cline (`cline_mcp_settings.json`, from the MCP Servers panel's **Configure**; leave out `headers` to sign in):
+Cline (`cline_mcp_settings.json`, opened with **Customize**, **MCP**, **Edit Configuration**; leave out `headers` to sign in):
 
 ```json
 {

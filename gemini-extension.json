@@ -1,0 +1,21 @@
+{
+  "name": "email-validation",
+  "version": "1.0.0",
+  "description": "Validate emails and run bulk jobs: status, reason and action for each address. Unknown is free.",
+  "settings": [
+    {
+      "name": "API key",
+      "description": "Your email-validation.org API key.",
+      "envVar": "EV_API_KEY",
+      "sensitive": true
+    }
+  ],
+  "mcpServers": {
+    "email-validation": {
+      "httpUrl": "https://api.email-validation.org/mcp",
+      "headers": {
+        "Authorization": "Bearer ${EV_API_KEY}"
+      }
+    }
+  }
+}

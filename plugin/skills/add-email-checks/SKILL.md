@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project, and python3 for the free acceptance test."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Add email checks to an app
@@ -127,6 +127,7 @@ fails, above all, when a passing trouble keeps a person out.
    python3 "SKILL_FOLDER/scripts/acceptance.py" -- node check-once.mjs
    ```
    `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+   On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 3. `"passed": true`: done. Otherwise `failures` says for each row what was expected. Mend the check, not the test.
 4. Delete the small file, or keep it with the project's tests.
 

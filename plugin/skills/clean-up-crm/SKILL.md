@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs python3, the skill clean-email-list beside it with its API key, and a CRM connector that can update contacts, or an export and import."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Clean up a CRM
@@ -64,6 +64,8 @@ python3 "SKILL_FOLDER/scripts/crm_updates.py" plan 'contacts.csv' --id 'id'
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
 
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
+
 File names stand in single quotes, because they can hold characters the shell would act on. If a name itself holds a `'`, write `'\''` in
 its place (in PowerShell `''`). The same for a column name.
 `id_is_address`: `--id` names a column with addresses. Ask for the one with the CRM's record id; an address is never used as the id.
@@ -81,7 +83,8 @@ python3 "SKILL_FOLDER/scripts/crm_updates.py" done 'contacts.csv' --id 'id' --ba
 3. `done` with the name of the batch. Add `--failed='ID'` for each id the CRM refused. Without `done` the same batch comes again, which does no harm.
 
 No connector that can update? The files that `clean-email-list` wrote have the id and our columns: the person imports them, matched by the record id,
-with "update existing" and nothing else.
+with "update existing" and nothing else. An id that a spreadsheet could run as a formula, such as one that starts with `-` and a letter, has an
+apostrophe in front in these files: say so, as it has to come off before the import.
 
 If more than a day has gone by since step 3, get the contacts again first: an address may have changed since, and the result would stand
 beside another one. Addresses with a result are not paid for again.

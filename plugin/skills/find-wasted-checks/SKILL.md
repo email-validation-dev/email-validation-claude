@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs the files of the project, and python3 for the stand-in for our API."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Find wasted checks
@@ -32,6 +32,8 @@ python3 "SKILL_FOLDER/scripts/stand_in.py" --port 8787
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 An app that has our address fixed in its code needs a setting for it first. The browser script of the form guard does not come through here: its calls are in the
 browser's network list.

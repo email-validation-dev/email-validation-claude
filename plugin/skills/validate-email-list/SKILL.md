@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs an email-validation.org API key with the bulk scope (EV_API_KEY) and HTTPS access to api.email-validation.org, or the email-validation.org MCP connector.
 metadata:
   publisher: email-validation.org
-  version: "1.0.13"
+  version: "1.0.16"
   docs: https://email-validation.org/docs/bulk/
 ---
 
@@ -31,7 +31,8 @@ made a job for that list: the two do not know of each other's checks, so using b
 ## Pick the route
 
 1. **You can run shell commands** (Claude Code, or any environment with `python3`): use the script
-   `scripts/validate_list.py` (Python, standard library only), as in "With the script". It uploads the file as it
+   `scripts/validate_list.py` (Python, standard library only), as in "With the script". On Windows write
+   `python` in place of `python3`, or `py -3` when `python` is not found. It uploads the file as it
    is, starts the job after the person's yes and downloads the per-address results. If `check` answers
    `missing_key`, or `network_error` before any job id was printed (on standard error or in its output), go to 2.
    **Once a list has a job id, never take route 2 for it:** an error after that, above all after `start`, may mean

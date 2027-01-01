@@ -6,9 +6,10 @@ things in one install:
 - **The `validate-email-list` skill**, which tells Claude how to check a list (a CSV file, a text file or pasted
   addresses): show the cost first, start only after your yes, wait for the job, then report how many addresses to
   keep, review and remove, with the dashboard page that has the per-address results.
-- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with six tools: `validate_email`
-  (one address), `get_credits` (your balance), and `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
-  `cancel_bulk_job` (a list of up to 10,000 addresses).
+- **The `email-validation` MCP server** (`https://api.email-validation.org/mcp`) with seven tools: `validate_email`
+  (one address), `get_credits` (your balance), `create_bulk_job`, `get_bulk_job`, `start_bulk_job` and
+  `cancel_bulk_job` (a list of up to 10,000 addresses), and `suggest_typo_fix` (a likely fix for a mistyped domain; free,
+  checks nothing).
 
 Every check returns one of five statuses: `valid`, `invalid`, `catch_all`, `unknown` or `disposable`, with a reason
 and a suggested action.

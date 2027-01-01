@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs python3, the skill clean-email-list beside it, and an API key in EV_API_KEY with the Validate addresses permission; or the email-validation MCP server."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Check the recipients before a send
@@ -46,6 +46,8 @@ RECIPIENTS
 ```
 
 `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+
+On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 Exactly one recipient in a line: the answer counts lines, without the empty ones. Without a shell that knows `<<`, write the lines into a
 file, give its path after `cost`, and delete the file at the end. File names stand in single quotes, because they can hold characters the shell would act on. If a name itself holds a `'`, write `'\''` in

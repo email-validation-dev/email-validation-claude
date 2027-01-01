@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Needs python3, HTTPS access to our API and an email-validation.org API key in EV_API_KEY with the Bulk lists permission; or the email-validation MCP server."
 metadata:
   publisher: email-validation.org
-  version: "1.5.7"
+  version: "1.5.10"
 ---
 
 # Clean an email list
@@ -29,7 +29,7 @@ addresses and `unknown` results are free.
 
 ## Which way
 
-- You can run commands and `python3` is there: use the script, as below.
+- You can run commands and `python3` (on Windows `python`) is there: use the script, as below.
 - The script answers `missing_key`: ask the person to set `EV_API_KEY` where you run, and stop.
 - You cannot run commands, or the person cannot set the key: the MCP tools, further down, are another way. **There you read
   every address of the list yourself, and so the maker of this assistant receives them.** Tell the person that, and take
@@ -39,7 +39,7 @@ addresses and `unknown` results are free.
 
 ## With the script
 
-The script is `SKILL_FOLDER/scripts/clean_list.py`. `SKILL_FOLDER` stands for the folder this file is in: write its full path.
+The script is `SKILL_FOLDER/scripts/clean_list.py`. `SKILL_FOLDER` stands for the folder this file is in: write its full path. On Windows write `python` in place of `python3`, or `py -3` when `python` is not found.
 
 It reads the list and sends the addresses, and no other column, to our API. Put the list's own path in place of
 `contacts.csv`, in single quotes: a file name can hold characters the shell would act on. If the name itself holds a `'`,
@@ -102,6 +102,19 @@ Every row with an address is in exactly one of them. If a file of that name exis
 `credits_charged_last_check`. `credits_charged_all_checks` is the sum of all checks of this list so far; if you name it, say
 so.
 The new files are always CSV, also for an XLSX list.
+
+In all of them a cell that a spreadsheet would run as a formula has an apostrophe in front, such as `'=1+1` or `'@name`. Addresses
+and plain telephone numbers in the clean file are as they came, so a mailing tool can import it. An address that itself could start
+a formula goes to the review file, not to the clean one.
+
+Only when the person needs the other cells without that apostrophe in a tool that imports the file, run this. It starts nothing:
+
+```bash
+python3 "SKILL_FOLDER/scripts/clean_list.py" clean 'contacts.csv' --exact
+```
+
+It adds `contacts-clean-exact.csv`: the rows of the clean file, each cell as it came. Tell the person to import that file and never
+to open it in a spreadsheet, where a formula in it could run. While it is there, later runs of `clean` keep it up to date.
 
 ### 4. The unknown addresses, later
 

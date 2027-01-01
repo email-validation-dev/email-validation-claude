@@ -36,7 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "1.5.7"
+VERSION = "1.5.10"
 API_ORIGINS = ("https://api.email-validation.org", "https://api-eu.email-validation.org")
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 TERMINAL = ("completed", "failed", "cancelled", "expired")
